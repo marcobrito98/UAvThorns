@@ -1,0 +1,251 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue]{hyperref}
+
+\title{Black-hole--Proca-star initial data}
+\author{Notes on \texttt{UAv\_ProcaStarPuncture}}
+\date{\today}
+
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\BY}{\mathrm{BY}}
+\newcommand{\ii}{\mathrm{i}}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+These notes describe the initial-data construction implemented by
+\texttt{UAv\_ProcaStarPuncture} and the accompanying modified
+\texttt{TwoPunctures}.  It combines a single, possibly spinning and moving
+Bowen--York black hole with matter fields taken from an isolated complex
+Proca-star solution.  The star is initially unboosted.  The Hamiltonian
+constraint is solved for the combined system; the construction does not
+reproduce the isolated star's full spatial geometry or solve for a new
+stationary black-hole--star equilibrium.
+\end{abstract}
+
+\section{The isolated-star input}
+The input table contains the columns
+\begin{equation*}
+  X,\ \theta,\ F_1,\ F_2,\ F_0,\ W,\ H_1,\ H_2,\ H_3,\ V.
+\end{equation*}
+Only the static, axisymmetric, odd-equatorial-parity family with
+$W=H_3=0$ is accepted.  In the star's coordinates, the spatial metric has
+the form
+\begin{equation}
+  \dd s_\star^2\big|_{t_\star=\mathrm{const}}
+    = e^{2F_1}(\dd r_\star^2+r_\star^2\dd\theta^2)
+      +e^{2F_2}r_\star^2\sin^2\theta\,\dd\varphi^2,
+  \label{eq:star-metric}
+\end{equation}
+and the complex vector potential has the harmonic form
+\begin{equation}
+  \mathcal A_\star =
+  \left(\frac{H_1}{r_\star}\dd r_\star+H_2\dd\theta
+        +\ii V\dd t_\star\right)e^{-\ii\omega_\star t_\star}.
+  \label{eq:ansatz}
+\end{equation}
+The implementation uses the same coordinate and field conventions as the
+existing star reader.  In particular, its input parameter \texttt{omega} is
+$\omega_\star/\mu$, with $\mu$ the Proca mass.  A star centre
+$\boldsymbol c_\star$ and an axis $\boldsymbol n_\star$ are specified in
+simulation coordinates.  For a point $\boldsymbol x$, the table is sampled at
+\begin{equation}
+  R=\mu\lvert\boldsymbol x-\boldsymbol c_\star\rvert,
+  \qquad X=\frac{R}{c+R},
+  \qquad \boldsymbol n_\star=(\sin\theta_a\cos\varphi_a,
+      \sin\theta_a\sin\varphi_a,\cos\theta_a),
+\end{equation}
+where $c$ is the \texttt{compactification} parameter and $(\theta_a,\varphi_a)$
+are \texttt{axis\_theta} and \texttt{axis\_phi}.  Angular reflection extends
+the tabulated quadrant to the whole star.  The table must be a uniform
+rectangular grid covering $0\leq X\leq1$ and $0\leq\theta\leq\pi/2$, with
+the radial index varying fastest.  Four-point Lagrange interpolation gives
+the fields and the derivatives needed to construct the initial data.  The
+reader checks the expected grid, static-field restrictions and relevant
+axis/equatorial conditions.
+
+\section{What is kept from the star}
+Let $\gamma_{\star ij}$ be the isolated-star spatial metric and let
+$A_{\star i}$, $E_\star^i$ and $\Phi_\star$ be its $3+1$ Proca variables,
+with $\Phi=-n^\mu\mathcal A_\mu$.  After translating and rotating the seed,
+define
+\begin{equation}
+  a_i=A_{\star i},\qquad
+  \bar E^i=\sqrt{\gamma_\star}\,E_\star^i,\qquad
+  \bar\Phi=\sqrt{\gamma_\star}\,\Phi_\star,\qquad
+  \bar B^i=\epsilon^{ijk}\partial_j a_k.
+  \label{eq:seed}
+\end{equation}
+Here $\sqrt{\gamma_\star}=e^{2F_1+F_2}$ in the associated Cartesian star
+coordinates, and $\epsilon^{ijk}$ is the flat Levi-Civita symbol.  The
+densitized fields are constructed using the original star metric, but that
+metric is not used as the final conformal metric.  The selected phase at
+$t=0$ makes $a_i$ and $\bar B^i$ real and $\bar E^i$ and $\bar\Phi$ purely
+imaginary.  This is a choice of initial complex phase, not a claim that the
+complex field is time independent.
+
+The final spatial metric and physical matter fields are chosen as
+\begin{equation}
+  \gamma_{ij}=\psi^4\delta_{ij},\qquad
+  A_i=a_i,\qquad E^i=\psi^{-6}\bar E^i,\qquad
+  \Phi=\psi^{-6}\bar\Phi.
+  \label{eq:rescaling}
+\end{equation}
+Thus $A_i$ and the electric and scalar densities are retained, while the
+physical electric field and scalar potential change when $\psi$ changes.
+With the conventions used by \texttt{ComplexProcaEvolve}, the Proca Gauss
+constraint becomes
+\begin{equation}
+  D_iE^i+\mu^2\Phi
+  =\psi^{-6}\bigl(\partial_i\bar E^i+\mu^2\bar\Phi\bigr)=0.
+  \label{eq:gauss}
+\end{equation}
+Consequently this rescaling preserves a seed that satisfies the constraint,
+up to the accuracy of the input, interpolation and discretization.  There is
+no separate elliptic solve for the Gauss constraint.
+
+\section{The black hole and constraint equations}
+The slice is maximal, $K=0$.  For one puncture at $\boldsymbol c_{\rm BH}$,
+write
+\begin{equation}
+  \psi=1+\frac{m_{\rm BH}}{2r_{\rm BH}}+u,\qquad
+  r_{\rm BH}=\lvert\boldsymbol x-\boldsymbol c_{\rm BH}\rvert,\qquad
+  K_{ij}=\psi^{-2}\widetilde A^{\BY}_{ij},
+  \qquad u\to0\quad\text{at infinity}.
+  \label{eq:puncture}
+\end{equation}
+The mass $m_{\rm BH}$ is the puncture's \emph{bare} mass, not necessarily
+its measured horizon mass.  The analytic Bowen--York conformal tensor supports
+black-hole linear momentum $\boldsymbol P$ and spin $\boldsymbol S$ from the
+start.  Away from the puncture, with $\boldsymbol n=(\boldsymbol x-
+\boldsymbol c_{\rm BH})/r_{\rm BH}$, it is
+\begin{align}
+ \widetilde A_{\BY}^{ij}={}&
+ \frac{3}{2r_{\rm BH}^2}
+ \left[P^in^j+P^jn^i-(\delta^{ij}-n^in^j)(\boldsymbol P\cdot\boldsymbol n)\right]
+ \nonumber\\
+ &-\frac{3}{r_{\rm BH}^3}
+ \left[n^i(\boldsymbol n\times\boldsymbol S)^j
+      +n^j(\boldsymbol n\times\boldsymbol S)^i\right].
+ \label{eq:by}
+\end{align}
+In the current unboosted phase choice, the real parts of the complex products
+that contribute to the matter momentum density vanish pointwise.  The
+Bowen--York tensor therefore satisfies the momentum constraint away from the
+puncture without a matter-sourced vector correction.
+
+Using flat contractions and the squared modulus of complex fields, the
+energy density in the evolution thorn's normalization is
+\begin{equation}
+  8\pi\rho=\psi^{-8}(|\bar E|^2+|\bar B|^2)
+    +\mu^2\psi^{-12}|\bar\Phi|^2+\mu^2\psi^{-4}|a|^2.
+  \label{eq:rho}
+\end{equation}
+The Hamiltonian constraint $R+K^2-K_{ij}K^{ij}=16\pi\rho$ then gives the
+nonlinear equation solved for $u$:
+\begin{equation}
+  \Delta u+\frac{\widetilde A^{\BY}_{ij}\widetilde A_{\BY}^{ij}}{8\psi^7}
+  +\frac14\left[
+      \frac{|\bar E|^2+|\bar B|^2}{\psi^3}
+     +\frac{\mu^2|\bar\Phi|^2}{\psi^7}
+     +\mu^2\psi|a|^2\right]=0.
+  \label{eq:hamiltonian}
+\end{equation}
+The matter term is evaluated from the interpolated seed at each collocation
+point, and its analytic derivative with respect to $\psi$ is supplied for
+the Newton solve.  This is a constraint solve for the combined data, rather
+than a simple addition of two independently computed metrics.  The conformal
+scaling is related to the non-vacuum phase-space construction of
+\cite{isenberg-maxwell}.
+
+\section{From the solver to evolution}
+The main stages are:
+\begin{enumerate}
+  \item \path{src/star_data.c} reads the table, interpolates the seed and
+    evaluates the matter source in Eq.~\eqref{eq:hamiltonian} and its
+    derivative.  \path{src/cactus_interface.c} supplies these quantities to
+    the modified \texttt{TwoPunctures} at its spectral points.
+  \item \texttt{TwoPunctures} \cite{twopunctures} solves the nonlinear
+    Hamiltonian equation spectrally using Newton iterations.  The plus puncture represents the
+    black hole; the second puncture has zero mass, momentum and spin.
+  \item Once the geometry is initialized, the thorn sets the real and
+    imaginary Proca fields using
+    Eq.~\eqref{eq:rescaling}.  Initially $A_{1i}=a_i$, $A_{2i}=0$,
+    $E_1^i=0$, $E_2^i=\psi^{-6}\operatorname{Im}\bar E^i$,
+    $\mathrm{Aphi}_1=0$, $\mathrm{Aphi}_2=\psi^{-6}\operatorname{Im}\bar\Phi$,
+    and both auxiliary $\mathrm{Zeta}$ fields are zero.
+  \item The selected evolution thorns then evolve the geometry and both
+    complex components.  The initial elliptic solve is not repeated during
+    evolution.
+\end{enumerate}
+The configuration must use this repository's modified \texttt{TwoPunctures},
+enable \texttt{use\_uav\_proca\_source} and the new thorn, and set
+\texttt{ADMBase::metric\_type} to \texttt{physical}.  The files
+\path{par/proca_star_puncture.par} and
+\path{par/proca_star_puncture_production.par} are examples; their star-table
+path and numerical settings should be checked for the intended run.  In the
+production example the black hole has nonzero Bowen--York momentum and spin,
+but the star is unboosted, so these parameters alone do not define a
+quasi-circular inspiral.
+
+The production example selects the \texttt{psi\^{}n} initial lapse with
+exponent $-2$.  In this \texttt{TwoPunctures} implementation it uses the
+puncture factor $1+m_{\rm BH}/(2r_{\rm BH})$, with the code's near-puncture
+regularization, rather than the complete solved $\psi$.  The initial shift
+is zero.  These are gauge choices; the isolated-star lapse $e^{F_0}$ is used
+when reconstructing the seed fields but is not retained as the final lapse.
+
+\section{Accuracy and limitations}
+Equation~\eqref{eq:star-metric} is generally not conformally flat in the
+supplied coordinates because $F_1$ and $F_2$ differ.  Therefore the
+construction does not recover the exact isolated-star geometry even when the
+black-hole mass is set to zero.  The star can adjust and emit transients;
+its mass, charge and density profile should be measured in the resulting
+data.  The field is not attenuated at the puncture, so the regular correction
+need not be smooth there and spectral convergence must be checked.
+
+The reported Newton residual is a weighted discrete spectral residual, not a
+direct norm of the physical Hamiltonian constraint.  A small value alone
+does not establish continuum accuracy.  In addition to spectral resolution,
+check spatial resolution, outer-boundary position, and the treatment of the
+puncture and refinement boundaries.  Evaluate Hamiltonian and momentum
+constraints independently.  The thorn also provides \texttt{gauss1} and
+\texttt{gauss2}, fourth-order physical Gauss-constraint diagnostics for the
+two complex components; their values are zero-filled outside the local
+interior and should not be interpreted there as physical measurements.
+The tests and convergence notebook in \path{test/} provide starting points;
+they do not by themselves validate every production configuration.
+
+\section{What a star boost would require}
+A boost is not implemented.  It requires transforming the full complex
+four-potential and field strength with consistent coordinates, slicing and
+harmonic phase.  In particular, relativity of simultaneity makes the star's
+phase spatially dependent on the simulation's initial slice.  A boosted star
+generally has nonzero matter momentum density, so the vacuum Bowen--York
+tensor alone no longer satisfies the momentum constraint.
+
+One possible extension, within the same conformally flat maximal ansatz, is
+to add a longitudinal correction,
+\begin{align}
+  \widetilde A^{ij}&=\widetilde A_{\BY}^{ij}+(LW)^{ij},\\
+  (LW)^{ij}&=\partial^iW^j+\partial^jW^i
+                    -\tfrac23\delta^{ij}\partial_kW^k,\\
+  \Delta W^i+\tfrac13\partial^i\partial_jW^j&=8\pi\psi^{10}j^i.
+  \label{eq:future-momentum}
+\end{align}
+This vector equation must be coupled consistently to the matter construction
+and Hamiltonian solve, with suitable boundary conditions and a check of the
+Proca constraint.  It is an outline for future work, not a description of a
+currently available boost or a guarantee of an equilibrium binary.
+
+\begin{thebibliography}{9}
+\bibitem{isenberg-maxwell}
+J.~Isenberg and D.~Maxwell, \emph{A Phase Space Approach to the Conformal
+Construction of Non-Vacuum Initial Data Sets in General Relativity},
+\url{https://arxiv.org/abs/2106.15027}.
+\bibitem{twopunctures}
+Einstein Toolkit, \emph{TwoPunctures\_BBHSF documentation},
+\url{https://www.einsteintoolkit.org/thornguide/Scalar/TwoPunctures_BBHSF/documentation.html}.
+\end{thebibliography}
+\end{document}

@@ -47,6 +47,11 @@ CCTK_INT FUNCTION UAvPS_MatterSource( \
     CCTK_REAL OUT source, CCTK_REAL OUT derivative)
 USES FUNCTION UAvPS_MatterSource
 
+CCTK_INT FUNCTION UAvPS_MomentumSource( \
+    CCTK_REAL IN x, CCTK_REAL IN y, CCTK_REAL IN z, \
+    CCTK_REAL OUT jx, CCTK_REAL OUT jy, CCTK_REAL OUT jz)
+USES FUNCTION UAvPS_MomentumSource
+
   CCTK_REAL FUNCTION EvaluatePsiAtPoint( \
     CCTK_POINTER_TO_CONST IN cctkGH,       \
     CCTK_REAL             IN x,            \

@@ -143,6 +143,29 @@ BY_Aijofxyz (CCTK_REAL x, CCTK_REAL y, CCTK_REAL z, CCTK_REAL Aij[3][3])
 /*-----------------------------------------------------------*/
 /********           Nonlinear Equations                ***********/
 /*-----------------------------------------------------------*/
+/* Variables 1..3 represent Cartesian components of W^i. */
+static void add_longitudinal(derivs U, CCTK_REAL Aij[3][3])
+{
+  const CCTK_REAL grad[3][3] = {
+    {U.d1[1], U.d2[1], U.d3[1]},
+    {U.d1[2], U.d2[2], U.d3[2]},
+    {U.d1[3], U.d2[3], U.d3[3]}
+  };
+  const CCTK_REAL div = grad[0][0]+grad[1][1]+grad[2][2];
+  for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j)
+    Aij[i][j] += grad[i][j]+grad[j][i]-(i == j ? 2.0*div/3.0 : 0);
+}
+
+static void vector_laplacian(derivs U, CCTK_REAL values[3])
+{
+  values[0] = U.d11[1]+U.d22[1]+U.d33[1]
+            +(U.d11[1]+U.d12[2]+U.d13[3])/3.0;
+  values[1] = U.d11[2]+U.d22[2]+U.d33[2]
+            +(U.d12[1]+U.d22[2]+U.d23[3])/3.0;
+  values[2] = U.d11[3]+U.d22[3]+U.d33[3]
+            +(U.d13[1]+U.d23[2]+U.d33[3])/3.0;
+}
+
 void
 NonLinEquations (CCTK_REAL rho_adm,
      CCTK_REAL A, CCTK_REAL B, CCTK_REAL X, CCTK_REAL R,
@@ -161,8 +184,19 @@ NonLinEquations (CCTK_REAL rho_adm,
   psi4 = psi2 * psi2;
   psi7 = psi * psi2 * psi4;
 
+  CCTK_REAL A2;
+  if (use_uav_proca_source && solve_momentum_constraint) {
+    CCTK_REAL Aij[3][3], momentum[3], vector_eq[3];
+    BY_Aijofxyz(x, y, z, Aij);
+    add_longitudinal(U, Aij);
+    A2 = 0;
+    for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j) A2 += Aij[i][j]*Aij[i][j];
+    UAvPS_MomentumSource(x, y, z, &momentum[0], &momentum[1], &momentum[2]);
+    vector_laplacian(U, vector_eq);
+    for (int i = 0; i < 3; ++i) values[i+1] = vector_eq[i]-momentum[i];
+  } else A2 = BY_KKofxyz(x, y, z);
   values[0] =
-    U.d11[0] + U.d22[0] + U.d33[0] + 0.125 * BY_KKofxyz (x, y, z) / psi7 +
+    U.d11[0] + U.d22[0] + U.d33[0] + 0.125 * A2 / psi7 +
     2.0 * Pi / psi2/psi * rho_adm;
 
   if (use_uav_proca_source) {
@@ -193,8 +227,22 @@ LinEquations (CCTK_REAL A, CCTK_REAL B, CCTK_REAL X, CCTK_REAL R,
   psi4 = psi2 * psi2;
   psi8 = psi4 * psi4;
 
+  CCTK_REAL A2, cross = 0;
+  if (use_uav_proca_source && solve_momentum_constraint) {
+    CCTK_REAL Aij[3][3], dAij[3][3] = {{0}}, vector_eq[3];
+    BY_Aijofxyz(x, y, z, Aij);
+    add_longitudinal(U, Aij);
+    add_longitudinal(dU, dAij);
+    A2 = 0;
+    for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j) {
+      A2 += Aij[i][j]*Aij[i][j];
+      cross += Aij[i][j]*dAij[i][j];
+    }
+    vector_laplacian(dU, vector_eq);
+    for (int i = 0; i < 3; ++i) values[i+1] = vector_eq[i];
+  } else A2 = BY_KKofxyz(x, y, z);
   values[0] = dU.d11[0] + dU.d22[0] + dU.d33[0]
-    - 0.875 * BY_KKofxyz (x, y, z) / psi8 * dU.d0[0];
+    - 0.875 * A2 / psi8 * dU.d0[0] + 0.25 * cross / (psi8/psi);
   if (use_uav_proca_source) {
     CCTK_REAL source, derivative;
     UAvPS_MatterSource(x, y, z, psi, &source, &derivative);

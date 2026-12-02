@@ -162,6 +162,6 @@ IOHDF5::out2D_vars = "
 
 # Enable these for a spatial convergence study, including masking the puncture:
 # IOASCII::out3D_every = 1
-# IOASCII::out3D_vars = "LeanBSSNMoL::ham ML_ADMConstraints::ML_Ham UAv_ProcaStarPuncture::gauss2"
+# IOASCII::out3D_vars = "LeanBSSNMoL::ham LeanBSSNMoL::mom UAv_ProcaStarPuncture::gauss1 UAv_ProcaStarPuncture::gauss2"
 Cactus::terminate = "iteration"
 Cactus::cctk_itlast = 4

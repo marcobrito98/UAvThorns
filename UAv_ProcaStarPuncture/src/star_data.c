@@ -1,6 +1,7 @@
 #include "star_data.h"
 
 #include <ctype.h>
+#include <complex.h>
 #include <errno.h>
 #include <math.h>
 #include <stdio.h>
@@ -182,10 +183,156 @@ int ps_evaluate(const PSStarTable *table, const PSStarParameters *par,
     point->a[i] = scale*(ar*er[i]+at*et[i]);
     point->ebar[i] = edens*(e_r*er[i]+e_t*et[i]);
   }
+  point->curl_a[0] = curl*(er[1]*et[2]-er[2]*et[1]);
+  point->curl_a[1] = curl*(er[2]*et[0]-er[0]*et[2]);
+  point->curl_a[2] = curl*(er[0]*et[1]-er[1]*et[0]);
   point->phibar = -sign*scale*exp(2*f[F1]+f[F2]-f[F0])*f[V];
   point->curl_a2 = curl*curl;
   point->f1 = f[F1]; point->f2 = f[F2]; point->f0 = f[F0];
   return 0;
+}
+
+/* Pull back the isolated spacetime and Proca tensors to a slice t=0 in
+ * coordinates moving with respect to the star.  The Lorentz transformation
+ * is defined in the asymptotically Cartesian coordinates, not in a local
+ * orthonormal tetrad.  The new slice must remain spacelike in the seed
+ * metric.  Return densitized fields so the Proca constraint has the same
+ * conformal scaling as in the unboosted construction. */
+int ps_evaluate_boosted(const PSStarTable *table, const PSStarParameters *par,
+                        const double velocity[3], const double position[3],
+                        PSBoostPoint *point) {
+  double v2 = 0, vdotx = 0, distance[3];
+  memset(point, 0, sizeof(*point));
+  for (int i = 0; i < 3; ++i) {
+    if (!isfinite(velocity[i]) || !isfinite(position[i])) return -1;
+    v2 += velocity[i]*velocity[i];
+    distance[i] = position[i]-par->center[i];
+    vdotx += velocity[i]*distance[i];
+  }
+  if (!(v2 < 1)) return -1;
+  const double lorentz = 1/sqrt(1-v2);
+  const double factor = lorentz*lorentz/(lorentz+1);
+  double rest_position[3];
+  for (int i = 0; i < 3; ++i)
+    rest_position[i] = position[i] + factor*velocity[i]*vdotx;
+  PSStarPoint seed;
+  if (ps_evaluate(table, par, rest_position, &seed)) return -1;
+  if (v2 == 0) {
+    for (int i = 0; i < 3; ++i) {
+      point->a[0][i] = seed.a[i];
+      point->ebar[1][i] = seed.ebar[i];
+      point->bbar[0][i] = seed.curl_a[i];
+    }
+    point->phibar[1] = seed.phibar;
+    return 0;
+  }
+
+  /* Spatial Cartesian form of the seed metric.  The F2 direction is the
+   * azimuthal unit vector around the star's axis. */
+  double er[3], ephi[3] = {0, 0, 0}, length2 = 0, costh = 0;
+  for (int i = 0; i < 3; ++i) {
+    er[i] = rest_position[i]-par->center[i];
+    length2 += er[i]*er[i];
+  }
+  if (length2 > 0) {
+    for (int i = 0; i < 3; ++i) { er[i] /= sqrt(length2); costh += er[i]*par->axis[i]; }
+    const double st = sqrt(fmax(0, 1-costh*costh));
+    if (st > 1e-10) {
+      ephi[0] = (par->axis[1]*er[2]-par->axis[2]*er[1])/st;
+      ephi[1] = (par->axis[2]*er[0]-par->axis[0]*er[2])/st;
+      ephi[2] = (par->axis[0]*er[1]-par->axis[1]*er[0])/st;
+    }
+  }
+  const double lapse0 = exp(seed.f0), root0 = exp(2*seed.f1+seed.f2);
+  const double gmer = exp(2*seed.f1), gaz = exp(2*seed.f2);
+  double metric0[4][4] = {{0}}, lambda[4][4] = {{0}}, metric[4][4] = {{0}};
+  metric0[0][0] = -lapse0*lapse0;
+  for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j)
+    metric0[i+1][j+1] = (i == j ? gmer : 0) + (gaz-gmer)*ephi[i]*ephi[j];
+  lambda[0][0] = lorentz;
+  for (int i = 0; i < 3; ++i) {
+    lambda[0][i+1] = lambda[i+1][0] = -lorentz*velocity[i];
+    for (int j = 0; j < 3; ++j)
+      lambda[i+1][j+1] = (i == j ? 1 : 0) + factor*velocity[i]*velocity[j];
+  }
+  for (int a = 0; a < 4; ++a) for (int b = 0; b < 4; ++b)
+    for (int c = 0; c < 4; ++c) for (int d = 0; d < 4; ++d)
+      metric[a][b] += lambda[c][a]*lambda[d][b]*metric0[c][d];
+
+  const double xx = metric[1][1], xy = metric[1][2], xz = metric[1][3];
+  const double yy = metric[2][2], yz = metric[2][3], zz = metric[3][3];
+  const double det = xx*yy*zz + 2*xy*xz*yz - xx*yz*yz - yy*xz*xz - zz*xy*xy;
+  if (!(xx > 0 && xx*yy-xy*xy > 0 && det > 0) || !isfinite(det)) return -1;
+  double inverse[3][3] = {
+    {(yy*zz-yz*yz)/det, (xz*yz-xy*zz)/det, (xy*yz-xz*yy)/det},
+    {(xz*yz-xy*zz)/det, (xx*zz-xz*xz)/det, (xy*xz-xx*yz)/det},
+    {(xy*yz-xz*yy)/det, (xy*xz-xx*yz)/det, (xx*yy-xy*xy)/det}
+  };
+  double shift[3] = {0, 0, 0}, lapse2 = -metric[0][0];
+  for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j)
+    shift[i] += inverse[i][j]*metric[0][j+1];
+  for (int i = 0; i < 3; ++i) lapse2 += metric[0][i+1]*shift[i];
+  if (!(lapse2 > 0) || !isfinite(lapse2)) return -1;
+
+  const double complex phase = cexp(I*par->mu*par->omega*lorentz*vdotx);
+  double complex a0[4] = {0}, f0[4][4] = {{0}}, a[4] = {0}, f[4][4] = {{0}};
+  a0[0] = -I*lapse0*seed.phibar/root0;
+  for (int i = 0; i < 3; ++i) {
+    a0[i+1] = seed.a[i];
+    for (int j = 0; j < 3; ++j)
+      f0[0][i+1] += -I*lapse0*metric0[i+1][j+1]*seed.ebar[j]/root0;
+    f0[i+1][0] = -f0[0][i+1];
+  }
+  f0[2][3] = seed.curl_a[0]; f0[3][2] = -seed.curl_a[0];
+  f0[3][1] = seed.curl_a[1]; f0[1][3] = -seed.curl_a[1];
+  f0[1][2] = seed.curl_a[2]; f0[2][1] = -seed.curl_a[2];
+  for (int m = 0; m < 4; ++m) {
+    for (int n = 0; n < 4; ++n) a[m] += phase*lambda[n][m]*a0[n];
+    for (int n = 0; n < 4; ++n) for (int p = 0; p < 4; ++p)
+      for (int q = 0; q < 4; ++q) f[m][n] += phase*lambda[p][m]*lambda[q][n]*f0[p][q];
+  }
+  const double root = sqrt(det), lapse = sqrt(lapse2);
+  double complex phi = -a[0], e[3] = {0}, b[3] = {f[2][3], f[3][1], f[1][2]};
+  for (int i = 0; i < 3; ++i) phi += shift[i]*a[i+1];
+  phi *= root/lapse;
+  for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j) {
+    double complex electric_covector = f[0][j+1];
+    for (int k = 0; k < 3; ++k) electric_covector -= shift[k]*f[k+1][j+1];
+    e[i] -= root*inverse[i][j]*electric_covector/lapse;
+  }
+  for (int i = 0; i < 3; ++i) {
+    point->a[0][i] = creal(a[i+1]); point->a[1][i] = cimag(a[i+1]);
+    point->ebar[0][i] = creal(e[i]); point->ebar[1][i] = cimag(e[i]);
+    point->bbar[0][i] = creal(b[i]); point->bbar[1][i] = cimag(b[i]);
+    if (!isfinite(point->a[0][i]) || !isfinite(point->a[1][i]) ||
+        !isfinite(point->ebar[0][i]) || !isfinite(point->ebar[1][i]) ||
+        !isfinite(point->bbar[0][i]) || !isfinite(point->bbar[1][i])) return -1;
+  }
+  point->phibar[0] = creal(phi); point->phibar[1] = cimag(phi);
+  return isfinite(point->phibar[0]) && isfinite(point->phibar[1]) ? 0 : -1;
+}
+
+void ps_boost_matter_terms(const PSBoostPoint *p, double mu, double psi,
+                           double *source, double *derivative, double momentum[3]) {
+  double a2 = 0, e2 = 0, phi2 = 0;
+  for (int i = 0; i < 3; ++i) momentum[i] = 0;
+  for (int part = 0; part < 2; ++part) {
+    phi2 += p->phibar[part]*p->phibar[part];
+    for (int i = 0; i < 3; ++i) {
+      a2 += p->a[part][i]*p->a[part][i];
+      e2 += p->ebar[part][i]*p->ebar[part][i] + p->bbar[part][i]*p->bbar[part][i];
+      const int j = (i+1)%3, k = (i+2)%3;
+      momentum[i] += p->ebar[part][j]*p->bbar[part][k]
+                   - p->ebar[part][k]*p->bbar[part][j]
+                   + mu*mu*p->phibar[part]*p->a[part][i];
+    }
+  }
+  const double p2 = psi*psi, p3 = p2*psi, p4 = p2*p2, p7 = p4*p3, p8 = p4*p4;
+  const double mu2 = mu*mu;
+  *source = 0.25*(e2/p3 + mu2*phi2/p7 + mu2*a2*psi);
+  *derivative = 0.25*(-3*e2/p4 - 7*mu2*phi2/p8 + mu2*a2);
+  /* Returned momentum is 8 pi psi^6 j_i, matching ComplexProcaEvolve. */
+  for (int i = 0; i < 3; ++i) momentum[i] *= 2;
 }
 
 /* The phase-space conformal scaling is A_i unchanged, E^i=psi^-6 Ebar^i,

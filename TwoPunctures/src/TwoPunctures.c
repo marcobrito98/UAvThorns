@@ -18,6 +18,7 @@ static derivs tp_cf_v = {0};
 static int tp_n1 = 0;
 static int tp_n2 = 0;
 static int tp_n3 = 0;
+static int tp_nvar = 1;
 static int tp_solved = 0;
 
 
@@ -30,6 +31,32 @@ void swap (CCTK_REAL * restrict const a, CCTK_REAL * restrict const b)
 }
 #undef SWAP
 #define SWAP(a,b) (swap(&(a),&(b)))
+
+/* The massless second puncture is a coordinate focus, not a physical
+ * singularity.  Its bispherical coordinates are degenerate: roundoff can
+ * select different angular limits for an interpolated Cartesian tensor.
+ * At the focus take a symmetric, fourth-order estimate of its smooth limit. */
+static CCTK_REAL interpolate_lw_component(CCTK_REAL *coefficients,
+                                           int n1, int n2, int n3,
+                                           CCTK_REAL x, CCTK_REAL y, CCTK_REAL z,
+                                           int at_empty_focus, CCTK_REAL step)
+{
+  derivs coeff = {0};
+  coeff.d0 = coefficients;
+  if (!at_empty_focus)
+    return PunctIntPolAtArbitPositionFast(0, 1, n1, n2, n3, coeff, x, y, z);
+  CCTK_REAL half_sum = 0, full_sum = 0;
+  for (int axis = 0; axis < 3; ++axis) for (int sign = -1; sign <= 1; sign += 2) {
+    CCTK_REAL pos[3] = {x, y, z};
+    pos[axis] += sign * step / 2;
+    half_sum += PunctIntPolAtArbitPositionFast(0, 1, n1, n2, n3, coeff,
+                                              pos[0], pos[1], pos[2]);
+    pos[axis] += sign * step / 2;
+    full_sum += PunctIntPolAtArbitPositionFast(0, 1, n1, n2, n3, coeff,
+                                              pos[0], pos[1], pos[2]);
+  }
+  return (4*half_sum-full_sum)/18;
+}
 
 
 
@@ -219,9 +246,9 @@ evaluate_psi_at_point(CCTK_REAL xx, CCTK_REAL yy, CCTK_REAL zz)
 
   CCTK_REAL U;
   if (CCTK_EQUALS(grid_setup_method, "evaluation")) {
-    U = PunctIntPolAtArbitPositionFast(0, 1, tp_n1, tp_n2, tp_n3, tp_cf_v, xx, yy, zz);
+    U = PunctIntPolAtArbitPositionFast(0, tp_nvar, tp_n1, tp_n2, tp_n3, tp_cf_v, xx, yy, zz);
   } else {
-    U = PunctTaylorExpandAtArbitPosition(0, 1, tp_n1, tp_n2, tp_n3, tp_v, xx, yy, zz);
+    U = PunctTaylorExpandAtArbitPosition(0, tp_nvar, tp_n1, tp_n2, tp_n3, tp_v, xx, yy, zz);
   }
 
   r_plus = pow(pow(r_plus, 4) + pow(TP_epsilon, 4), 0.25);
@@ -317,7 +344,8 @@ TwoPunctures (CCTK_ARGUMENTS)
 
   int antisymmetric_lapse, averaged_lapse, pmn_lapse, brownsville_lapse;
 
-  int const nvar = 1, n1 = npoints_A, n2 = npoints_B, n3 = npoints_phi;
+  int const nvar = use_uav_proca_source && solve_momentum_constraint ? 4 : 1;
+  int const n1 = npoints_A, n2 = npoints_B, n3 = npoints_phi;
 
   int imin[3], imax[3];
   int const ntotal = n1 * n2 * n3 * nvar;
@@ -325,6 +353,7 @@ TwoPunctures (CCTK_ARGUMENTS)
   int percent10 = 0;
 #endif
   static CCTK_REAL *F = NULL;
+  static CCTK_REAL *cf_lw[6] = {NULL, NULL, NULL, NULL, NULL, NULL};
   static derivs u, v, cf_v;
   CCTK_REAL admMass;
 
@@ -336,7 +365,13 @@ TwoPunctures (CCTK_ARGUMENTS)
     allocate_derivs (&v, ntotal);
     allocate_derivs (&cf_v, ntotal);
 
-    if (use_sources) {
+    if (nvar == 4 && use_external_initial_guess)
+      CCTK_WARN(0, "The Proca momentum solve does not support an external initial guess.");
+
+    if (use_uav_proca_source) {
+      CCTK_INFO(nvar == 4 ? "Solving Hamiltonian and momentum constraints with Proca matter" :
+                            "Solving puncture Hamiltonian constraint with Proca matter");
+    } else if (use_sources) {
       CCTK_INFO ("Solving puncture equation for BH-NS/NS-NS system");
     } else {
       CCTK_INFO ("Solving puncture equation for BH-BH system");
@@ -435,25 +470,58 @@ TwoPunctures (CCTK_ARGUMENTS)
     F_of_v (cctkGH, nvar, n1, n2, n3, v, F, u);
 
     if (use_uav_proca_source) {
-      CCTK_REAL residual = 0;
+      CCTK_REAL residual = 0, momentum_residual = 0;
       for (int j = 0; j < ntotal; ++j) {
         if (!isfinite(F[j])) { residual = INFINITY; break; }
         if (fabs(F[j]) > residual) residual = fabs(F[j]);
+        if (nvar == 4 && j % nvar && fabs(F[j]) > momentum_residual) momentum_residual = fabs(F[j]);
       }
-      CCTK_VInfo(CCTK_THORNSTRING, "Proca Hamiltonian spectral residual: %.12g", (double)residual);
+      CCTK_VInfo(CCTK_THORNSTRING, "Proca constraint spectral residual: %.12g (momentum %.12g)",
+                 (double)residual, (double)momentum_residual);
       if (!isfinite(residual) || residual > Newton_tol)
         CCTK_VError(__LINE__, __FILE__, CCTK_THORNSTRING,
-                    "Proca Hamiltonian solve failed: residual %.12g exceeds tolerance %.12g",
+                    "Proca constraint solve failed: residual %.12g exceeds tolerance %.12g",
                     (double)residual, (double)Newton_tol);
     }
 
     SpecCoef(n1, n2, n3, nvar, v.d0, cf_v.d0);
+
+    if (nvar == 4) {
+      /* Spectrally interpolate the six Cartesian components of (LW)_ij
+       * independently.  As with u, factor out A-1 at infinity. */
+      const int npoints = n1*n2*n3;
+      CCTK_REAL *work = dvector(0, npoints-1);
+      for (int component = 0; component < 6; ++component) {
+        cf_lw[component] = dvector(0, npoints-1);
+        for (int i = 0; i < n1; ++i) for (int j = 0; j < n2; ++j)
+          for (int k = 0; k < n3; ++k) {
+            const int a = Index(1,i,j,k,nvar,n1,n2,n3);
+            const int b = Index(2,i,j,k,nvar,n1,n2,n3);
+            const int c = Index(3,i,j,k,nvar,n1,n2,n3);
+            const CCTK_REAL div = u.d1[a]+u.d2[b]+u.d3[c];
+            CCTK_REAL lw;
+            switch (component) {
+              case 0: lw = 2*u.d1[a]-2*div/3; break;
+              case 1: lw = u.d2[a]+u.d1[b]; break;
+              case 2: lw = u.d3[a]+u.d1[c]; break;
+              case 3: lw = 2*u.d2[b]-2*div/3; break;
+              case 4: lw = u.d3[b]+u.d2[c]; break;
+              default: lw = 2*u.d3[c]-2*div/3; break;
+            }
+            const CCTK_REAL Am1 = -cos(Pih*(2*i+1)/n1)-1;
+            work[Index(0,i,j,k,1,n1,n2,n3)] = lw/Am1;
+          }
+        SpecCoef(n1, n2, n3, 1, work, cf_lw[component]);
+      }
+      free_dvector(work, 0, npoints-1);
+    }
 
   tp_v = v;
   tp_cf_v = cf_v;
   tp_n1 = n1;
   tp_n2 = n2;
   tp_n3 = n3;
+  tp_nvar = nvar;
   tp_solved = 1;
 
     CCTK_VInfo (CCTK_THORNSTRING,
@@ -630,6 +698,21 @@ TwoPunctures (CCTK_ARGUMENTS)
         
         CCTK_REAL Aij[3][3];
         BY_Aijofxyz (xx, yy, zz, Aij);
+        if (nvar == 4) {
+          CCTK_REAL lw[6];
+          const CCTK_REAL scale = fmax(1.0, fabs(par_b));
+          const CCTK_REAL focus_distance = sqrt((xx+par_b)*(xx+par_b)+yy*yy+zz*zz);
+          const int at_empty_focus = par_m_minus == 0 && focus_distance < 1.e-10*scale;
+          const CCTK_REAL h = fmax(1.e-6*scale, 0.5*fmin(CCTK_DELTA_SPACE(0),
+                                     fmin(CCTK_DELTA_SPACE(1), CCTK_DELTA_SPACE(2))));
+          for (int component = 0; component < 6; ++component) {
+            lw[component] = interpolate_lw_component(cf_lw[component], n1, n2, n3,
+                                                       xx, yy, zz, at_empty_focus, h);
+          }
+          Aij[0][0] += lw[0]; Aij[0][1] += lw[1]; Aij[0][2] += lw[2];
+          Aij[1][0] += lw[1]; Aij[1][1] += lw[3]; Aij[1][2] += lw[4];
+          Aij[2][0] += lw[2]; Aij[2][1] += lw[4]; Aij[2][2] += lw[5];
+        }
 
         CCTK_REAL old_alp=1.0;
         if (multiply_old_lapse)

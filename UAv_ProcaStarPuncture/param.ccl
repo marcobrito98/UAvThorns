@@ -7,6 +7,9 @@ USES CCTK_REAL mu
 
 shares: TwoPunctures
 USES BOOLEAN use_uav_proca_source
+USES BOOLEAN solve_momentum_constraint
+USES BOOLEAN use_external_initial_guess
+USES BOOLEAN give_bare_mass
 USES CCTK_REAL center_offset[3]
 USES BOOLEAN swap_xz
 USES CCTK_REAL par_m_minus
@@ -27,6 +30,11 @@ STRING star_file "File containing the static prolate star data" STEERABLE=RECOVE
 REAL star_center[3] "Cartesian center of the star"
 {
   *:* :: "Any coordinate"
+} 0
+
+REAL boost_velocity[3] "Asymptotic Cartesian coordinate velocity of the star"
+{
+  *:* :: "The magnitude must be less than one"
 } 0
 
 REAL axis_theta "Polar angle in radians of the star's symmetry axis"

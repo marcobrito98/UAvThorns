@@ -18,8 +18,9 @@ These notes describe the initial-data construction implemented by
 \texttt{UAv\_ProcaStarPuncture} and the accompanying modified
 \texttt{TwoPunctures}.  It combines a single, possibly spinning and moving
 Bowen--York black hole with matter fields taken from an isolated complex
-Proca-star solution.  The star is initially unboosted.  The Hamiltonian
-constraint is solved for the combined system; the construction does not
+Proca-star solution, optionally with a coordinate boost.  The Hamiltonian
+and, for a boosted star, momentum constraints are solved for the combined
+system.  The construction does not
 reproduce the isolated star's full spatial geometry or solve for a new
 stationary black-hole--star equilibrium.
 \end{abstract}
@@ -48,10 +49,20 @@ and the complex vector potential has the harmonic form
 The implementation uses the same coordinate and field conventions as the
 existing star reader.  In particular, its input parameter \texttt{omega} is
 $\omega_\star/\mu$, with $\mu$ the Proca mass.  A star centre
-$\boldsymbol c_\star$ and an axis $\boldsymbol n_\star$ are specified in
-simulation coordinates.  For a point $\boldsymbol x$, the table is sampled at
+$\boldsymbol c_\star$ and a rest-frame axis $\boldsymbol n_\star$ are specified
+using the asymptotically Cartesian coordinate axes.  For a point
+$\boldsymbol x$ at $t=0$, a boost with
+coordinate velocity $\boldsymbol v$ samples the rest-frame location
 \begin{equation}
-  R=\mu\lvert\boldsymbol x-\boldsymbol c_\star\rvert,
+  \boldsymbol d=\boldsymbol x-\boldsymbol c_\star,\qquad
+  \boldsymbol x_\star=\boldsymbol d+
+  \frac{\Gamma^2}{\Gamma+1}\boldsymbol v(\boldsymbol v\cdot\boldsymbol d),
+  \qquad t_\star=-\Gamma\boldsymbol v\cdot\boldsymbol d,
+  \quad \Gamma=(1-|\boldsymbol v|^2)^{-1/2}.
+\end{equation}
+The table is sampled at
+\begin{equation}
+  R=\mu\lvert\boldsymbol x_\star\rvert,
   \qquad X=\frac{R}{c+R},
   \qquad \boldsymbol n_\star=(\sin\theta_a\cos\varphi_a,
       \sin\theta_a\sin\varphi_a,\cos\theta_a),
@@ -63,13 +74,17 @@ rectangular grid covering $0\leq X\leq1$ and $0\leq\theta\leq\pi/2$, with
 the radial index varying fastest.  Four-point Lagrange interpolation gives
 the fields and the derivatives needed to construct the initial data.  The
 reader checks the expected grid, static-field restrictions and relevant
-axis/equatorial conditions.
+axis/equatorial conditions.  The full isolated-star metric, complex
+four-potential, and field strength are transformed with the same coordinate
+boost; the phase in Eq.~\eqref{eq:ansatz} is evaluated at $t_\star$.  The
+boosted $t=0$ slice must be spacelike in the seed metric.  The code aborts if
+the requested slice is not spacelike or $|\boldsymbol v|\geq1$.
 
 \section{What is kept from the star}
-Let $\gamma_{\star ij}$ be the isolated-star spatial metric and let
-$A_{\star i}$, $E_\star^i$ and $\Phi_\star$ be its $3+1$ Proca variables,
-with $\Phi=-n^\mu\mathcal A_\mu$.  After translating and rotating the seed,
-define
+Let $\gamma_{\star ij}$ be the spatial metric on the translated, rotated,
+and optionally boosted isolated-star slice.  Let $A_{\star i}$, $E_\star^i$
+and $\Phi_\star$ be its $3+1$ Proca variables, with
+$\Phi=-n^\mu\mathcal A_\mu$.  Define
 \begin{equation}
   a_i=A_{\star i},\qquad
   \bar E^i=\sqrt{\gamma_\star}\,E_\star^i,\qquad
@@ -77,13 +92,13 @@ define
   \bar B^i=\epsilon^{ijk}\partial_j a_k.
   \label{eq:seed}
 \end{equation}
-Here $\sqrt{\gamma_\star}=e^{2F_1+F_2}$ in the associated Cartesian star
-coordinates, and $\epsilon^{ijk}$ is the flat Levi-Civita symbol.  The
-densitized fields are constructed using the original star metric, but that
-metric is not used as the final conformal metric.  The selected phase at
-$t=0$ makes $a_i$ and $\bar B^i$ real and $\bar E^i$ and $\bar\Phi$ purely
-imaginary.  This is a choice of initial complex phase, not a claim that the
-complex field is time independent.
+In the unboosted Cartesian star coordinates,
+$\sqrt{\gamma_\star}=e^{2F_1+F_2}$; after a boost it is calculated from the
+transformed spatial metric.  The symbol $\epsilon^{ijk}$ is the flat
+Levi-Civita symbol.  The seed metric is not used as the final conformal
+metric.  At zero boost, the selected phase makes $a_i$ and $\bar B^i$ real
+and $\bar E^i$ and $\bar\Phi$ imaginary.  A nonzero boost generally gives
+both real and imaginary parts to all fields on the simulation slice.
 
 The final spatial metric and physical matter fields are chosen as
 \begin{equation}
@@ -111,7 +126,7 @@ write
 \begin{equation}
   \psi=1+\frac{m_{\rm BH}}{2r_{\rm BH}}+u,\qquad
   r_{\rm BH}=\lvert\boldsymbol x-\boldsymbol c_{\rm BH}\rvert,\qquad
-  K_{ij}=\psi^{-2}\widetilde A^{\BY}_{ij},
+  K_{ij}=\psi^{-2}\widetilde A_{ij},
   \qquad u\to0\quad\text{at infinity}.
   \label{eq:puncture}
 \end{equation}
@@ -130,10 +145,28 @@ start.  Away from the puncture, with $\boldsymbol n=(\boldsymbol x-
       +n^j(\boldsymbol n\times\boldsymbol S)^i\right].
  \label{eq:by}
 \end{align}
-In the current unboosted phase choice, the real parts of the complex products
-that contribute to the matter momentum density vanish pointwise.  The
-Bowen--York tensor therefore satisfies the momentum constraint away from the
-puncture without a matter-sourced vector correction.
+In the unboosted phase choice, the matter momentum density vanishes
+pointwise.  For a boosted star we add a longitudinal correction, where the
+vector $W^i$ below is unrelated to the table column $W$:
+\begin{align}
+  \widetilde A^{ij}&=\widetilde A_{\BY}^{ij}+(LW)^{ij},\\
+  (LW)^{ij}&=\partial^iW^j+\partial^jW^i
+                    -\tfrac23\delta^{ij}\partial_kW^k,\\
+  \Delta W^i+\tfrac13\partial^i\partial_jW^j&=8\pi\psi^{10}j^i,
+  \qquad W^i\to0\quad\text{at infinity}.
+  \label{eq:momentum}
+\end{align}
+In the conventions of the evolution code, the source is
+\begin{equation}
+  8\pi\psi^{10}j^i=2\operatorname{Re}\!\left[
+       (\bar{\boldsymbol E}\times\bar{\boldsymbol B}^{\,*})^i
+       +\mu^2\bar\Phi\,a_i^*\right].
+  \label{eq:momentum-source}
+\end{equation}
+The right-hand side is independent of $\psi$ for the matter scaling in
+Eq.~\eqref{eq:rescaling}; the vector equation is linear.  The current
+implementation solves it together with the Hamiltonian equation.  With the
+default zero velocity, $W^i=0$ and the original scalar solve is used.
 
 Using flat contractions and the squared modulus of complex fields, the
 energy density in the evolution thorn's normalization is
@@ -145,7 +178,7 @@ energy density in the evolution thorn's normalization is
 The Hamiltonian constraint $R+K^2-K_{ij}K^{ij}=16\pi\rho$ then gives the
 nonlinear equation solved for $u$:
 \begin{equation}
-  \Delta u+\frac{\widetilde A^{\BY}_{ij}\widetilde A_{\BY}^{ij}}{8\psi^7}
+  \Delta u+\frac{\widetilde A_{ij}\widetilde A^{ij}}{8\psi^7}
   +\frac14\left[
       \frac{|\bar E|^2+|\bar B|^2}{\psi^3}
      +\frac{\mu^2|\bar\Phi|^2}{\psi^7}
@@ -163,31 +196,41 @@ scaling is related to the non-vacuum phase-space construction of
 The main stages are:
 \begin{enumerate}
   \item \path{src/star_data.c} reads the table, interpolates the seed and
-    evaluates the matter source in Eq.~\eqref{eq:hamiltonian} and its
-    derivative.  \path{src/cactus_interface.c} supplies these quantities to
+    evaluates the sources in Eqs.~\eqref{eq:momentum-source} and
+    \eqref{eq:hamiltonian}, and the Hamiltonian source derivative.
+    \path{src/cactus_interface.c} supplies these quantities to
     the modified \texttt{TwoPunctures} at its spectral points.
   \item \texttt{TwoPunctures} \cite{twopunctures} solves the nonlinear
-    Hamiltonian equation spectrally using Newton iterations.  The plus puncture represents the
-    black hole; the second puncture has zero mass, momentum and spin.
+    constraint equations spectrally using Newton iterations.  The plus
+    puncture represents the black hole; the second puncture has zero mass,
+    momentum and spin.  The resulting longitudinal curvature is also
+    interpolated onto the evolution grid.  At the empty second focus, where
+    the spectral angular coordinates are degenerate, a symmetric estimate
+    of the Cartesian limit is used for this curvature.
   \item Once the geometry is initialized, the thorn sets the real and
-    imaginary Proca fields using
-    Eq.~\eqref{eq:rescaling}.  Initially $A_{1i}=a_i$, $A_{2i}=0$,
-    $E_1^i=0$, $E_2^i=\psi^{-6}\operatorname{Im}\bar E^i$,
-    $\mathrm{Aphi}_1=0$, $\mathrm{Aphi}_2=\psi^{-6}\operatorname{Im}\bar\Phi$,
-    and both auxiliary $\mathrm{Zeta}$ fields are zero.
+    imaginary Proca fields using Eq.~\eqref{eq:rescaling}; both auxiliary
+    $\mathrm{Zeta}$ fields are zero.  With zero boost, the spatial potential
+    is initially purely real and the electric field and scalar potential are
+    purely imaginary.
   \item The selected evolution thorns then evolve the geometry and both
     complex components.  The initial elliptic solve is not repeated during
     evolution.
 \end{enumerate}
 The configuration must use this repository's modified \texttt{TwoPunctures},
 enable \texttt{use\_uav\_proca\_source} and the new thorn, and set
-\texttt{ADMBase::metric\_type} to \texttt{physical}.  The files
-\path{par/proca_star_puncture.par} and
-\path{par/proca_star_puncture_production.par} are examples; their star-table
-path and numerical settings should be checked for the intended run.  In the
-production example the black hole has nonzero Bowen--York momentum and spin,
+\texttt{ADMBase::metric\_type} to \texttt{physical}.  Example parameter files
+are in \path{par/}; their star-table path and numerical settings should be
+checked for the intended run.  In the production example the black hole has
+nonzero Bowen--York momentum and spin,
 but the star is unboosted, so these parameters alone do not define a
 quasi-circular inspiral.
+For a nonzero \texttt{UAv\_ProcaStarPuncture::boost\_velocity}, set
+\texttt{TwoPunctures::solve\_momentum\_constraint} to \texttt{yes}.  The
+boost is a coordinate velocity, not the measured stellar momentum.  It and
+the black-hole Bowen--York momentum must be tuned if a particular total
+momentum or low-eccentricity orbit is desired.  Since the final metric,
+lapse and shift differ from the boosted isolated-star geometry, the star's
+subsequent coordinate velocity need not equal the input boost parameter.
 
 The production example selects the \texttt{psi\^{}n} initial lapse with
 exponent $-2$.  In this \texttt{TwoPunctures} implementation it uses the
@@ -214,30 +257,8 @@ constraints independently.  The thorn also provides \texttt{gauss1} and
 \texttt{gauss2}, fourth-order physical Gauss-constraint diagnostics for the
 two complex components; their values are zero-filled outside the local
 interior and should not be interpreted there as physical measurements.
-The tests and convergence notebook in \path{test/} provide starting points;
+The tests and boosted convergence notebook in \path{test/} provide starting points;
 they do not by themselves validate every production configuration.
-
-\section{What a star boost would require}
-A boost is not implemented.  It requires transforming the full complex
-four-potential and field strength with consistent coordinates, slicing and
-harmonic phase.  In particular, relativity of simultaneity makes the star's
-phase spatially dependent on the simulation's initial slice.  A boosted star
-generally has nonzero matter momentum density, so the vacuum Bowen--York
-tensor alone no longer satisfies the momentum constraint.
-
-One possible extension, within the same conformally flat maximal ansatz, is
-to add a longitudinal correction,
-\begin{align}
-  \widetilde A^{ij}&=\widetilde A_{\BY}^{ij}+(LW)^{ij},\\
-  (LW)^{ij}&=\partial^iW^j+\partial^jW^i
-                    -\tfrac23\delta^{ij}\partial_kW^k,\\
-  \Delta W^i+\tfrac13\partial^i\partial_jW^j&=8\pi\psi^{10}j^i.
-  \label{eq:future-momentum}
-\end{align}
-This vector equation must be coupled consistently to the matter construction
-and Hamiltonian solve, with suitable boundary conditions and a check of the
-Proca constraint.  It is an outline for future work, not a description of a
-currently available boost or a guarantee of an equilibrium binary.
 
 \begin{thebibliography}{9}
 \bibitem{isenberg-maxwell}

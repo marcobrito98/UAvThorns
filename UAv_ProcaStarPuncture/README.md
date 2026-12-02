@@ -1,11 +1,11 @@
 # Proca star and Bowen–York puncture
 
 This thorn reads the static, odd-parity, axisymmetric Proca-star tables used by
-`UAv_IDBHProcaHair` and provides their matter contribution to the Hamiltonian
-equation solved by the **UAvThorns** version of `TwoPunctures`.  It then sets
-the real and imaginary fields in `ComplexProcaBase`.  The black hole has the
-usual Bowen–York bare mass, momentum, and spin; the star's position and axis
-are independently configurable.
+`UAv_IDBHProcaHair`, optionally boosts the complex star, and supplies its
+matter sources to the **UAvThorns** version of `TwoPunctures`. It then sets
+the real and imaginary fields in `ComplexProcaBase`. The black hole has the
+usual Bowen–York bare mass, momentum, and spin; the star's position, axis,
+and coordinate velocity are independently configurable.
 
 ## Scope and limitations
 
@@ -22,14 +22,23 @@ and emit transients. Its mass, charge, and density profile should be measured
 again rather than assumed to equal the isolated solution's values.
 
 Only the stationary, nonrotating (`m=0`, `W=H3=0`), odd-equatorial-parity
-input family is supported. The star has no independent boost parameter. The
-construction fixes the complex phase so that the spatial potential is real and
-the electric field and scalar potential are imaginary at the initial time.
-Those fields have zero total matter momentum density; it is in this restricted
-case that the analytic Bowen–York tensor solves the momentum constraints.
-The black hole may have arbitrary momentum and spin. The input field is not
+input family is supported. In the star's rest frame the construction fixes
+the complex phase so that the spatial potential is real and the electric
+field and scalar potential are imaginary at the initial time. A nonzero
+`boost_velocity` transforms the full four-potential, field strength, and seed
+metric, including the spatially varying complex phase. A boosted star carries
+matter momentum, so it requires the momentum-constraint solve described below.
+The requested boost must have magnitude below one and the transformed initial
+slice must be spacelike in the isolated-star metric; otherwise the run aborts.
+The input field is not
 attenuated at the puncture; the resulting regular correction need not be
 smooth there, so spectral convergence must be assessed rather than assumed.
+The boost is the coordinate velocity used to transform the seed in the
+asymptotically Cartesian frame, not the star's measured momentum. The final
+metric, lapse and shift differ from the boosted isolated-star values, so the
+star's subsequent coordinate velocity need not equal this input. Neither
+the velocity nor the black hole's Bowen–York momentum automatically gives
+zero total ADM momentum or a quasi-circular orbit.
 
 The sample parameter file is deliberately a short, coarse **demonstration**,
 not a validated production simulation. In particular it has no mesh refinement
@@ -40,12 +49,13 @@ for research. A small Newton residual alone does not establish accuracy.
 ## Construction and conventions
 
 For `gamma_ij = psi^4 delta_ij`, choose `K = 0` and
-`K_ij = psi^-2 Abar_ij`, with `Abar_ij` the single-puncture Bowen–York tensor.
-From the tabulated star we retain `A_i`, the electric density
-`Ebar^i = sqrt(gamma_star) E_star^i`, and the scalar density
-`Phibar = sqrt(gamma_star) Aphi_star`. Their spatial orientation and centre
-are transformed with the star. The original, generally non-flat metric is
-used to construct those densities but is not the final conformal metric.
+`K_ij = psi^-2 Abar_ij`, where `Abar_ij = Abar_BY_ij + (L W)_ij`.
+The Bowen–York part describes the puncture; the longitudinal part is
+determined by the star's momentum density. From the translated, rotated,
+and optionally boosted star we retain `A_i`, the electric density
+`Ebar^i = sqrt(gamma_seed) E_seed^i`, and the scalar density
+`Phibar = sqrt(gamma_seed) Aphi_seed`. The generally non-flat seed metric
+is used to construct those densities but is not the final conformal metric.
 
 The physical matter fields are
 
@@ -64,8 +74,25 @@ analytic Jacobian supplied to TwoPunctures give
 ```
 Delta psi + (Abar_ij Abar^ij) / (8 psi^7)
   + 1/4 [ (|Ebar|^2 + |curl A|^2) psi^-3
-          + mu^2 Phibar^2 psi^-7 + mu^2 |A|^2 psi ] = 0.
+          + mu^2 |Phibar|^2 psi^-7 + mu^2 |A|^2 psi ] = 0.
 ```
+
+The momentum equations in the same flat conformal metric are
+
+```
+(L W)^ij = d^i W^j + d^j W^i - (2/3) delta^ij d_k W^k
+Delta W^i + (1/3) d^i d_j W^j = 8 pi psi^10 j^i
+8 pi psi^10 j^i = 2 Re[(Ebar x Bbar*)^i + mu^2 Phibar A_i*],
+```
+
+where `Bbar = curl A`. With these matter variables the right-hand side is
+independent of `psi`; the momentum equation is linear, although the current
+implementation solves it together with the Hamiltonian equation. For zero
+boost the matter momentum vanishes and the original scalar solve remains the
+default. The vector correction is added to the Bowen–York curvature both in
+the Hamiltonian equation and on the evolution grid. The boosted solve has
+four spectral unknowns instead of one and can require substantially more
+initialization time and memory.
 
 The electric, magnetic, and mass terms match the `1/(8 pi)` energy-density
 normalization in `ComplexProcaEvolve`. The conformal scaling follows the
@@ -106,10 +133,22 @@ Cartesian coordinates. `axis_theta` and `axis_phi` specify the star axis in
 radians in the simulation frame. The first puncture's mass is a **bare mass**,
 and `par_P_plus`/`par_S_plus` are Bowen–York parameters, not automatically
 the final measured horizon quantities. The second puncture's mass, momentum,
-and spin must be zero. `ADMBase::metric_type` must be `physical`.
+and spin must be zero. Set `TwoPunctures::give_bare_mass = yes` and
+`ADMBase::metric_type = physical`.
 
 `TwoPunctures::use_uav_proca_source = yes` enables the source and analytic
-Jacobian. The solve aborts if its spectral residual exceeds `Newton_tol`;
+Jacobian. To give the star a velocity, additionally set, for example,
+
+```
+TwoPunctures::solve_momentum_constraint = yes
+UAv_ProcaStarPuncture::boost_velocity[1] = -0.08
+```
+
+The short `par/proca_star_puncture_boost.par` illustrates this setup; its
+velocity and black-hole momentum are not an orbit prescription. The default
+velocity is zero, so existing unboosted parameter files remain valid. External
+initial guesses are not supported with the momentum solve. The solve aborts
+if its weighted spectral residual exceeds `Newton_tol`;
 increase the iteration limit or adjust the initial configuration if it fails.
 `UAv_ProcaStarPuncture::gauss1` and `gauss2` are fourth-order physical Gauss
 residuals calculated at analysis times. They are zero-filled outside the
@@ -132,7 +171,20 @@ gcc -std=c99 -O2 -Wall -Wextra -Werror src/star_data.c test/star_data_test.c -lm
 /tmp/star_data_test /path/to/0.82.dat
 ```
 
-The included parameter file built and completed four RK4 iterations with the
+Boosted-field checks use an analytic flat-space Proca solution, a constant
+non-Minkowski seed metric, finite-difference Gauss and curl checks, and an
+optional check of the supplied `0.82.dat` table:
+
+```
+gcc -std=c99 -O2 -Wall -Wextra -Werror src/star_data.c test/boost_test.c -lm -o /tmp/proca_boost_test
+/tmp/proca_boost_test /path/to/0.82.dat
+```
+
+`test/proca_boost_tests.ipynb` runs these checks and sets up single-grid
+boosted convergence runs, including the momentum constraint and both Gauss
+components. Edit its paths and grid settings before running it.
+
+For the unboosted case, the demonstration parameter file completed four RK4 iterations with the
 supplied data, tilted star, and nonzero black-hole momentum and spin. Its
 24 x 24 x 16 spectral solve reached a residual of `4.88e-9`; a zero-black-hole
 star-only solve also converged. An intentionally disabled Newton iteration
@@ -150,12 +202,37 @@ the spectral grid to 36 x 36 x 24 reduced the Hamiltonian RMS to `3.58e-6`
 and its masked maximum from `8.15e-4` to `4.90e-5`. These are limited test
 cases, not a proof of convergence for other configurations.
 
+For a boosted initial slice with the supplied table, velocity
+`(0.04, -0.08, 0.03)`, and 24 x 24 x 16 spectral points, the Lean Hamiltonian
+RMS was `1.42e-3`, `7.17e-5`, and `1.73e-5` at spacings 0.5, 0.25, and
+0.125. The corresponding vector momentum-constraint RMS was `5.60e-4`,
+`2.77e-5`, and `2.08e-6`. These use `|x|, |y|, |z| < 2.5` and exclude a
+radius 1.5 sphere about `(2.125, 0, 0)`; the fine run had a different outer
+grid boundary, outside that comparison region. A surface-flux check on the
+`[-2.5, 2.5]^3` box agreed with the enclosed matter momentum source within
+0.2% on the 0.25 grid. The boosted example also completed four RK4 steps,
+and the zero-boost data matched the previous executable in the compared
+grid outputs. A two-process boosted initial slice and a small two-level
+ML_BSSN run with both trackers for four iterations also completed; tracker
+outputs were finite. These checks do not establish production or orbital
+accuracy.
+
+At the zero-mass second focus, the vector curvature interpolation uses a
+symmetric estimate of the smooth Cartesian limit, avoiding an ambiguous
+angular coordinate when a grid point lies exactly on the focus. Spectral
+and grid convergence around that point should still be checked.
+
 To repeat a masked comparison, enable 3D ASCII output as noted in the example,
-run a single initial slice at each resolution, and use e.g.
+keep `IOASCII::one_file_per_group = yes`, run a single initial slice at each
+resolution, and use e.g.
 
 ```
-python3 test/constraint_norm.py --center 2.125 0 0 --radius 1.5 --box 3 run/hc.xyz.asc run/gauss2.xyz.asc
+python3 test/constraint_norm.py --center 2.125 0 0 --radius 1.5 --box 2.5 \
+  run/leanbssnmol-ham.xyz.asc run/leanbssnmol-mom.xyz.asc \
+  run/uav_procastarpuncture-gauss1.xyz.asc run/uav_procastarpuncture-gauss2.xyz.asc
 ```
 
-The script expects files containing a single iteration and refinement level;
-it should not be used directly on overlapping AMR levels.
+For vector groups the script reports the RMS and maximum Euclidean magnitude.
+It expects files containing a single iteration and refinement level; it
+should not be used directly on overlapping AMR levels. Test it with
+`python3 test/test_constraint_norm.py`.

@@ -180,6 +180,8 @@ TwoPunctures::npoints_phi             = 32
 TwoPunctures::Newton_tol              = 1.0e-10
 TwoPunctures::Newton_maxit            = 20
 TwoPunctures::use_uav_proca_source    = yes
+# A nonzero star boost also requires the momentum-constraint solve:
+# TwoPunctures::solve_momentum_constraint = yes
 TwoPunctures::verbose                 = yes
 
 UAv_ProcaStarPuncture::enabled        = yes
@@ -187,6 +189,8 @@ UAv_ProcaStarPuncture::star_file      = "$ENV{HOME}/ET_main/par_files/initial_da
 UAv_ProcaStarPuncture::star_center[0] = -2.0
 UAv_ProcaStarPuncture::star_center[1] = 0.0
 UAv_ProcaStarPuncture::star_center[2] = 0.0
+# Coordinate velocity of the star in the simulation frame (default: zero).
+# UAv_ProcaStarPuncture::boost_velocity[1] = -0.08
 UAv_ProcaStarPuncture::axis_theta     = 0.7853981633974483
 UAv_ProcaStarPuncture::axis_phi       = 0.0
 UAv_ProcaStarPuncture::compactification = 1.0

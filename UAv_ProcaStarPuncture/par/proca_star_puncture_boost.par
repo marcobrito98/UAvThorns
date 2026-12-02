@@ -1,0 +1,174 @@
+# Short boosted-star demonstration, not a production or quasi-circular setup.
+# Perform independent spectral, grid, boundary, and puncture-mask studies.
+# Requires a Cactus executable built with UAv_ProcaStarPuncture and the modified
+# UAvThorns/TwoPunctures.  The quoted path is expanded by Cactus.
+ActiveThorns = "
+  ADMBase ADMCoupling ADMMacros Boundary
+  Carpet CarpetIOASCII CarpetIOBasic CarpetIOHDF5 CarpetIOScalar CarpetLib CarpetReduce CarpetSlab
+  CartGrid3D CoordBase CoordGauge Dissipation Fortran GenericFD HDF5 InitBase IOUtil
+  LeanBSSNMoL LocalInterp LoopControl ML_ADMConstraints MoL NewRad SpaceMask SphericalSurface StaticConformal
+  SymBase Time TmunuBase TwoPunctures ComplexProcaBase ComplexProcaEvolve
+  UAv_Analysis UAv_ProcaStarPuncture
+"
+
+CartGrid3D::type = "coordbase"
+CartGrid3D::domain = "full"
+Carpet::domain_from_coordbase = yes
+CoordBase::domainsize = "minmax"
+CoordBase::xmin = -8
+CoordBase::xmax = 8
+CoordBase::ymin = -8
+CoordBase::ymax = 8
+CoordBase::zmin = -8
+CoordBase::zmax = 8
+CoordBase::dx = 0.5
+CoordBase::dy = 0.5
+CoordBase::dz = 0.5
+driver::ghost_size = 3
+CoordBase::boundary_size_x_lower = 3
+CoordBase::boundary_size_x_upper = 3
+CoordBase::boundary_size_y_lower = 3
+CoordBase::boundary_size_y_upper = 3
+CoordBase::boundary_size_z_lower = 3
+CoordBase::boundary_size_z_upper = 3
+Time::dtfac = 0.2
+
+ADMBase::metric_type = "physical"
+ADMBase::initial_data = "twopunctures"
+ADMBase::initial_lapse = "psi^n"
+ADMBase::initial_shift = "zero"
+ADMBase::initial_dtlapse = "zero"
+ADMBase::initial_dtshift = "zero"
+ADMBase::lapse_timelevels = 3
+ADMBase::shift_timelevels = 3
+ADMBase::metric_timelevels = 3
+InitBase::initial_data_setup_method = "init_single_level"
+Carpet::init_fill_timelevels = no
+Carpet::init_3_timelevels = no
+Carpet::init_each_timelevel = yes
+
+# Black-hole bare mass, location, linear momentum and spin.  The second
+# puncture is a zero-mass coordinate focus, not a second black hole.
+TwoPunctures::par_b = 2.0
+TwoPunctures::center_offset[0] = 0.125
+TwoPunctures::par_m_plus = 0.5
+TwoPunctures::par_m_minus = 0.0
+TwoPunctures::par_P_plus[1] = 0.05
+TwoPunctures::par_S_plus[2] = 0.05
+TwoPunctures::TP_Tiny = 1e-12
+TwoPunctures::grid_setup_method = "evaluation"
+TwoPunctures::npoints_A = 24
+TwoPunctures::npoints_B = 24
+TwoPunctures::npoints_phi = 16
+TwoPunctures::Newton_tol = 1e-8
+TwoPunctures::Newton_maxit = 15
+TwoPunctures::use_uav_proca_source = yes
+TwoPunctures::solve_momentum_constraint = yes
+TwoPunctures::verbose = yes
+
+UAv_ProcaStarPuncture::enabled = yes
+UAv_ProcaStarPuncture::star_file = "$ENV{HOME}/ET_main/par_files/initial_data_BS/0.82.dat"
+UAv_ProcaStarPuncture::star_center[0] = -2.0
+# Coordinate velocity used to transform the isolated seed. The subsequent
+# stellar velocity also depends on the reconstructed geometry and gauge.
+# This illustrative value and the BH momentum have not been tuned to balance
+# the total ADM momentum or reduce orbital eccentricity.
+UAv_ProcaStarPuncture::boost_velocity[1] = -0.08
+UAv_ProcaStarPuncture::axis_theta = 0.7853981633974483
+UAv_ProcaStarPuncture::axis_phi = 0.0
+UAv_ProcaStarPuncture::compactification = 1.0
+UAv_ProcaStarPuncture::omega = 0.82
+UAv_ProcaStarPuncture::normalization_Tmunu = 0
+ComplexProcaBase::mu = 1.5702
+
+TmunuBase::stress_energy_storage = yes
+TmunuBase::stress_energy_at_RHS = yes
+TmunuBase::timelevels = 1
+TmunuBase::prolongation_type = "none"
+ComplexProcaBase::evolution_method = "ComplexProcaEvolve"
+ComplexProcaEvolve::derivs_order = 4
+ADMBase::evolution_method = "LeanBSSNMoL"
+ADMBase::lapse_evolution_method = "LeanBSSNMoL"
+ADMBase::shift_evolution_method = "LeanBSSNMoL"
+ADMBase::dtlapse_evolution_method = "LeanBSSNMoL"
+ADMBase::dtshift_evolution_method = "LeanBSSNMoL"
+LeanBSSNMoL::impose_conf_fac_floor_at_initial = yes
+LeanBSSNMoL::eta_beta = 1.0
+LeanBSSNMoL::eta_transition = no
+LeanBSSNMoL::conf_fac_floor = 1.0e-4
+LeanBSSNMoL::derivs_order = 4
+LeanBSSNMoL::calculate_constraints = yes
+LeanBSSNMoL::calculate_constraints_every = 1
+
+Dissipation::epsdis = 0.1
+Dissipation::order = 5
+Dissipation::vars = "
+  LeanBSSNMoL::conf_fac LeanBSSNMoL::hmetric LeanBSSNMoL::hcurv
+  LeanBSSNMoL::trk LeanBSSNMoL::gammat
+  ComplexProcaBase::Aphi1 ComplexProcaBase::Aphi2
+  ComplexProcaBase::A1i ComplexProcaBase::A2i
+  ComplexProcaBase::E1i ComplexProcaBase::E2i
+  ComplexProcaBase::Zeta1 ComplexProcaBase::Zeta2
+"
+
+MoL::ODE_Method = "RK4"
+MoL::MoL_Intermediate_Steps = 4
+MoL::MoL_Num_Scratch_Levels = 1
+Carpet::num_integrator_substeps = 4
+
+# Compute the energy density every iteration so that point output is current.
+UAv_Analysis::compute_density_rho = yes
+UAv_Analysis::do_analysis_every = 1
+
+# The HDF5 slices are written at iteration 0 and every 128 iterations.
+Cactus::cctk_run_title = $parfile
+IO::out_dir = $parfile
+IOScalar::one_file_per_group = yes
+IOASCII::one_file_per_group = yes
+IOHDF5::use_checksums = no
+IOHDF5::one_file_per_group = no
+
+IOBasic::outInfo_every = 1
+IOBasic::outInfo_reductions = "minimum maximum"
+IOBasic::outInfo_vars = "ADMBase::lapse"
+
+IOScalar::outScalar_every = 128
+IOScalar::outScalar_reductions = "minimum maximum average norm2"
+IOScalar::outScalar_vars = "
+  ADMBase::lapse UAv_Analysis::density_rho
+  ML_ADMConstraints::ML_Ham LeanBSSNMoL::ham
+"
+
+IOASCII::out0D_every = 1
+IOASCII::out0D_point_x = 4.0
+IOASCII::out0D_point_y = 4.0
+IOASCII::out0D_point_z = 0.0
+IOASCII::out0D_vars = "
+  ADMBase::lapse UAv_Analysis::density_rho
+  ML_ADMConstraints::ML_Ham LeanBSSNMoL::ham
+"
+
+IOHDF5::out1D_every = 128
+IOHDF5::out1D_d = no
+IOHDF5::out1D_x = yes
+IOHDF5::out1D_y = yes
+IOHDF5::out1D_z = yes
+IOHDF5::out1D_vars = "
+  ADMBase::lapse UAv_Analysis::density_rho
+  ML_ADMConstraints::ML_Ham LeanBSSNMoL::ham
+"
+
+IOHDF5::out2D_every = 128
+IOHDF5::out2D_xy = yes
+IOHDF5::out2D_xz = yes
+IOHDF5::out2D_yz = yes
+IOHDF5::out2D_vars = "
+  ADMBase::lapse UAv_Analysis::density_rho
+  ML_ADMConstraints::ML_Ham LeanBSSNMoL::ham
+"
+
+# Enable these for a spatial convergence study, including masking the puncture:
+# IOASCII::out3D_every = 1
+# IOASCII::out3D_vars = "LeanBSSNMoL::ham LeanBSSNMoL::mom UAv_ProcaStarPuncture::gauss1 UAv_ProcaStarPuncture::gauss2"
+Cactus::terminate = "iteration"
+Cactus::cctk_itlast = 4

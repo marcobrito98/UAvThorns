@@ -3,7 +3,7 @@
 # UAvThorns/TwoPunctures.  The quoted path is expanded by Cactus.
 ActiveThorns = "
   ADMBase ADMCoupling ADMMacros Boundary
-  Carpet CarpetIOASCII CarpetIOBasic CarpetIOHDF5 CarpetIOScalar CarpetLib CarpetReduce CarpetRegrid2 CarpetSlab
+  Carpet CarpetIOASCII CarpetIOBasic CarpetIOHDF5 CarpetIOScalar CarpetLib CarpetReduce CarpetSlab
   CartGrid3D CoordBase CoordGauge Dissipation Fortran GenericFD HDF5 InitBase IOUtil
   LeanBSSNMoL LocalInterp LoopControl ML_ADMConstraints MoL NewRad SpaceMask SphericalSurface StaticConformal
   SymBase Time TmunuBase TwoPunctures ComplexProcaBase ComplexProcaEvolve
@@ -14,15 +14,15 @@ CartGrid3D::type = "coordbase"
 CartGrid3D::domain = "full"
 Carpet::domain_from_coordbase = yes
 CoordBase::domainsize = "minmax"
-CoordBase::xmin = -64
-CoordBase::xmax = 64
-CoordBase::ymin = -64
-CoordBase::ymax = 64
-CoordBase::zmin = -64
-CoordBase::zmax = 64
-CoordBase::dx = 2.0
-CoordBase::dy = 2.0
-CoordBase::dz = 2.0
+CoordBase::xmin = -8
+CoordBase::xmax = 8
+CoordBase::ymin = -8
+CoordBase::ymax = 8
+CoordBase::zmin = -8
+CoordBase::zmax = 8
+CoordBase::dx = 0.5
+CoordBase::dy = 0.5
+CoordBase::dz = 0.5
 driver::ghost_size = 3
 CoordBase::boundary_size_x_lower = 3
 CoordBase::boundary_size_x_upper = 3
@@ -31,58 +31,6 @@ CoordBase::boundary_size_y_upper = 3
 CoordBase::boundary_size_z_lower = 3
 CoordBase::boundary_size_z_upper = 3
 Time::dtfac = 0.2
-
-
-# Mesh refinement
-#------------------------------------------------------------------------------
-
-Carpet::max_refinement_levels           = 7
-
-CarpetRegrid2::num_centres              = 2
-
-CarpetRegrid2::num_levels_1             = 7
-CarpetRegrid2::position_x_1             = 2.0
-CarpetRegrid2::position_y_1             = 0.0
-CarpetRegrid2::position_z_1             = 0.0
-CarpetRegrid2::radius_1[1]              = 32.0
-CarpetRegrid2::radius_1[2]              = 16.0
-CarpetRegrid2::radius_1[3]              =  8.0
-CarpetRegrid2::radius_1[4]              =  4.0
-CarpetRegrid2::radius_1[5]              =  2.0
-CarpetRegrid2::radius_1[6]              =  1.0
-# CarpetRegrid2::radius_1[8]              =  0.75
-# CarpetRegrid2::radius_1[9]              =  0.4
-# CarpetRegrid2::movement_threshold_1 = 0.16
-
-CarpetRegrid2::num_levels_2             = 4
-CarpetRegrid2::position_x_2             = -2.0
-CarpetRegrid2::position_y_2             = 0.0
-CarpetRegrid2::position_z_2             = 0.0
-CarpetRegrid2::radius_2[1]              = 40.0
-CarpetRegrid2::radius_2[2]              = 20.0
-CarpetRegrid2::radius_2[3]              = 10.0
-# CarpetRegrid2::radius_2[4]              =  5.0
-# CarpetRegrid2::radius_2[5]              =  1.0
-# CarpetRegrid2::movement_threshold_2 = 0.16
-
-
-Carpet::use_buffer_zones                = yes
-Carpet::prolongation_order_space        = 5
-Carpet::prolongation_order_time         = 2
-
-CarpetRegrid2::freeze_unaligned_levels  = yes
-CarpetRegrid2::regrid_every             = 128
-
-CarpetRegrid2::verbose                  = no
-
-Carpet::grid_structure_filename         = "carpet-grid-structure"
-Carpet::grid_coordinates_filename       = "carpet-grid-coordinates"
-
-Carpet::time_refinement_factors         = "[1, 2, 4, 8, 16, 32, 64, 128, 256]"
-
-# Time::dtfac                             = 0.4
-
-#------------------------------------------------------------------------------
 
 ADMBase::metric_type = "physical"
 ADMBase::initial_data = "twopunctures"

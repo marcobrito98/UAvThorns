@@ -1,0 +1,457 @@
+# Black hole + static prolate complex Proca star: moving-puncture evolution.
+#
+# This is a starting configuration for resolution/boundary studies, not a
+# demonstrated converged science run.  In particular, the initial-data thorn
+# uses a conformally flat approximation to the tabulated stellar geometry.
+# The star is initially unboosted: this is not a quasicircular binary.
+#
+# Physical settings (change the matching tracker/refinement positions below):
+#   BH: bare mass 0.5, (x,y,z)=(2.11,0,0), P=(0,0.05,0), S=(0,0,0.05)
+#   PS: center=(-2,0,0), mu=1.5702, omega/mu=0.82, axis tilted 45 deg from z
+#       toward +x. The coordinate separation is 4.11.
+# The puncture is intentionally displaced from the finest grid points.
+#
+# Requires UAvThorns/TwoPunctures with its Proca source hook and
+# UAvThorns/UAv_ProcaStarPuncture in the executable's thorn list.
+
+################################################################################
+# Active thorns
+################################################################################
+
+ActiveThorns = "
+  ADMBase
+  ADMCoupling
+  ADMMacros
+  Boundary
+  Carpet
+  CarpetInterp
+  CarpetIOASCII
+  CarpetIOBasic
+  CarpetIOHDF5
+  CarpetIOScalar
+  CarpetLib
+  CarpetReduce
+  CarpetRegrid2
+  CarpetSlab
+  CarpetTracker
+  CartGrid3D
+  ComplexProcaBase
+  ComplexProcaEvolve
+  CoordBase
+  CoordGauge
+  Dissipation
+  Fortran
+  GenericFD
+  GSL
+  HDF5
+  InitBase
+  IOUtil
+  LocalInterp
+  LoopControl
+  ML_ADMConstraints
+  ML_BSSN
+  ML_BSSN_Helper
+  MoL
+  NaNChecker
+  NewRad
+  PunctureTracker
+  SpaceMask
+  SphericalSurface
+  StaticConformal
+  SymBase
+  SystemStatistics
+  TargetTracker
+  TerminationTrigger
+  Time
+  TimerReport
+  TmunuBase
+  TwoPunctures
+  UAv_Analysis
+  UAv_ProcaStarPuncture
+"
+
+# Grid setup
+#------------------------------------------------------------------------------
+
+CartGrid3D::type                     = "coordbase"
+CartGrid3D::domain                   = "full"
+Carpet::domain_from_coordbase        = yes
+CoordBase::domainsize                = "minmax"
+
+CoordBase::xmin                      = -256.0
+CoordBase::ymin                      = -256.0
+CoordBase::zmin                      = -256.0
+CoordBase::xmax                      =  256.0
+CoordBase::ymax                      =  256.0
+CoordBase::zmax                      =  256.0
+CoordBase::dx                        = 6.4
+CoordBase::dy                        = 6.4
+CoordBase::dz                        = 6.4
+
+driver::ghost_size                   = 5
+CoordBase::boundary_size_x_lower     = 5
+CoordBase::boundary_size_y_lower     = 5
+CoordBase::boundary_size_z_lower     = 5
+CoordBase::boundary_size_x_upper     = 5
+CoordBase::boundary_size_y_upper     = 5
+CoordBase::boundary_size_z_upper     = 5
+CoordBase::boundary_shiftout_x_lower = 0
+CoordBase::boundary_shiftout_y_lower = 0
+CoordBase::boundary_shiftout_z_lower = 0
+CoordBase::boundary_shiftout_x_upper = 0
+CoordBase::boundary_shiftout_y_upper = 0
+CoordBase::boundary_shiftout_z_upper = 0
+
+# Mesh refinement
+#------------------------------------------------------------------------------
+
+Carpet::max_refinement_levels        = 8
+CarpetRegrid2::num_centres           = 2
+
+# BH: 8 levels, finest nominal spacing 3.2/128 = 0.025.
+CarpetRegrid2::num_levels_1          = 8
+CarpetRegrid2::position_x_1          = 2.11
+CarpetRegrid2::position_y_1          = 0.0
+CarpetRegrid2::position_z_1          = 0.0
+CarpetRegrid2::radius_1[1]           = 64.0
+CarpetRegrid2::radius_1[2]           = 32.0
+CarpetRegrid2::radius_1[3]           = 16.0
+CarpetRegrid2::radius_1[4]           =  8.0
+CarpetRegrid2::radius_1[5]           =  4.0
+CarpetRegrid2::radius_1[6]           =  2.0
+CarpetRegrid2::radius_1[7]           =  1.0
+CarpetRegrid2::movement_threshold_1  =  0.16
+
+# Star: 6 levels, finest nominal spacing 3.2/32 = 0.1.
+CarpetRegrid2::num_levels_2          = 6
+CarpetRegrid2::position_x_2          = -2.0
+CarpetRegrid2::position_y_2          =  0.0
+CarpetRegrid2::position_z_2          =  0.0
+CarpetRegrid2::radius_2[1]           = 40.0
+CarpetRegrid2::radius_2[2]           = 20.0
+CarpetRegrid2::radius_2[3]           = 10.0
+CarpetRegrid2::radius_2[4]           =  5.0
+CarpetRegrid2::radius_2[5]           =  2.5
+CarpetRegrid2::movement_threshold_2  =  0.16
+
+Carpet::use_buffer_zones             = yes
+Carpet::prolongation_order_space     = 5
+Carpet::prolongation_order_time      = 2
+Carpet::time_refinement_factors      = "[1, 2, 4, 8, 16, 32, 64, 128]"
+CarpetRegrid2::freeze_unaligned_levels = yes
+CarpetRegrid2::regrid_every          = 128
+CarpetRegrid2::verbose               = no
+
+Carpet::grid_structure_filename     = "carpet-grid-structure"
+Carpet::grid_coordinates_filename   = "carpet-grid-coordinates"
+Time::dtfac                          = 0.25
+
+# Initial data
+#------------------------------------------------------------------------------
+
+ADMBase::metric_type                 = "physical"
+ADMBase::initial_data                = "twopunctures"
+ADMBase::initial_lapse               = "psi^n"
+ADMBase::initial_shift               = "zero"
+ADMBase::initial_dtlapse             = "zero"
+ADMBase::initial_dtshift             = "zero"
+ADMBase::lapse_timelevels            = 3
+ADMBase::shift_timelevels            = 3
+ADMBase::metric_timelevels           = 3
+
+# The plus puncture is the BH. The minus focus carries no puncture or momentum.
+# With swap_xz=no, BH x = center_offset[0] + par_b = 2.11.
+TwoPunctures::give_bare_mass          = yes
+TwoPunctures::par_b                   = 2.0
+TwoPunctures::center_offset[0]        = 0.11
+TwoPunctures::par_m_plus              = 0.5
+TwoPunctures::par_m_minus             = 0.0
+TwoPunctures::par_P_plus[0]           = 0.0
+TwoPunctures::par_P_plus[1]           = 0.05
+TwoPunctures::par_P_plus[2]           = 0.0
+TwoPunctures::par_S_plus[0]           = 0.0
+TwoPunctures::par_S_plus[1]           = 0.0
+TwoPunctures::par_S_plus[2]           = 0.05
+TwoPunctures::TP_Tiny                 = 1.0e-12
+TwoPunctures::grid_setup_method       = "evaluation"
+TwoPunctures::npoints_A               = 48
+TwoPunctures::npoints_B               = 48
+TwoPunctures::npoints_phi             = 32
+TwoPunctures::Newton_tol              = 1.0e-10
+TwoPunctures::Newton_maxit            = 20
+TwoPunctures::use_uav_proca_source    = yes
+TwoPunctures::verbose                 = yes
+
+UAv_ProcaStarPuncture::enabled        = yes
+UAv_ProcaStarPuncture::star_file      = "$ENV{HOME}/ET_main/par_files/initial_data_BS/0.82.dat"
+UAv_ProcaStarPuncture::star_center[0] = -2.0
+UAv_ProcaStarPuncture::star_center[1] = 0.0
+UAv_ProcaStarPuncture::star_center[2] = 0.0
+UAv_ProcaStarPuncture::axis_theta     = 0.7853981633974483
+UAv_ProcaStarPuncture::axis_phi       = 0.0
+UAv_ProcaStarPuncture::compactification = 1.0
+UAv_ProcaStarPuncture::omega          = 0.82
+UAv_ProcaStarPuncture::normalization_Tmunu = 0
+ComplexProcaBase::mu                  = 1.5702
+
+InitBase::initial_data_setup_method   = "init_single_level"
+Carpet::init_fill_timelevels          = no
+Carpet::init_3_timelevels             = no
+Carpet::init_each_timelevel           = yes
+
+# Evolution
+#------------------------------------------------------------------------------
+
+TmunuBase::stress_energy_storage      = yes
+TmunuBase::stress_energy_at_RHS       = yes
+TmunuBase::timelevels                 = 1
+TmunuBase::prolongation_type          = "none"
+ComplexProcaBase::evolution_method    = "ComplexProcaEvolve"
+ComplexProcaEvolve::derivs_order      = 6
+
+ADMBase::evolution_method             = "ML_BSSN"
+ADMBase::lapse_evolution_method       = "ML_BSSN"
+ADMBase::shift_evolution_method       = "ML_BSSN"
+ADMBase::dtlapse_evolution_method     = "ML_BSSN"
+ADMBase::dtshift_evolution_method     = "ML_BSSN"
+
+ML_BSSN::harmonicN                    = 1
+ML_BSSN::harmonicF                    = 2.0
+ML_BSSN::shiftGammaCoeff              = 0.75
+ML_BSSN::betaDriver                   = 1.0
+ML_BSSN::advectLapse                  = 1
+ML_BSSN::advectShift                  = 1
+ML_BSSN::minimumLapse                 = 1.0e-8
+ML_BSSN::conformalMethod              = 1
+ML_BSSN::fdOrder                      = 8
+ML_BSSN::rhs_boundary_condition       = "NewRad"
+ML_BSSN::initial_boundary_condition   = "extrapolate-gammas"
+Boundary::radpower                    = 2
+
+ML_BSSN::ML_log_confac_bound          = "none"
+ML_BSSN::ML_metric_bound              = "none"
+ML_BSSN::ML_Gamma_bound               = "none"
+ML_BSSN::ML_trace_curv_bound          = "none"
+ML_BSSN::ML_curv_bound                = "none"
+ML_BSSN::ML_lapse_bound               = "none"
+ML_BSSN::ML_dtlapse_bound             = "none"
+ML_BSSN::ML_shift_bound               = "none"
+ML_BSSN::ML_dtshift_bound             = "none"
+
+# Spatial finite differencing
+#------------------------------------------------------------------------------
+
+Dissipation::epsdis = 0.1
+Dissipation::order  = 5
+Dissipation::vars   = "
+  ML_BSSN::ML_log_confac
+  ML_BSSN::ML_metric
+  ML_BSSN::ML_trace_curv
+  ML_BSSN::ML_curv
+  ML_BSSN::ML_Gamma
+  ML_BSSN::ML_lapse
+  ML_BSSN::ML_shift
+  ML_BSSN::ML_dtlapse
+  ML_BSSN::ML_dtshift
+  ComplexProcaBase::Aphi1
+  ComplexProcaBase::Aphi2
+  ComplexProcaBase::A1i
+  ComplexProcaBase::A2i
+  ComplexProcaBase::E1i
+  ComplexProcaBase::E2i
+  ComplexProcaBase::Zeta1
+  ComplexProcaBase::Zeta2
+"
+
+# Integration method
+#------------------------------------------------------------------------------
+
+MoL::ODE_Method                       = "RK4"
+MoL::MoL_Intermediate_Steps           = 4
+MoL::MoL_Num_Scratch_Levels           = 1
+Carpet::num_integrator_substeps        = 4
+
+# Spherical surfaces used by the trackers (not horizon surfaces)
+#------------------------------------------------------------------------------
+
+SphericalSurface::nsurfaces           = 2
+SphericalSurface::maxntheta           = 41
+SphericalSurface::maxnphi             = 80
+SphericalSurface::ntheta[0]           = 41
+SphericalSurface::nphi[0]             = 80
+SphericalSurface::nghoststheta[0]     = 2
+SphericalSurface::nghostsphi[0]       = 2
+SphericalSurface::ntheta[1]           = 41
+SphericalSurface::nphi[1]             = 80
+SphericalSurface::nghoststheta[1]     = 2
+SphericalSurface::nghostsphi[1]       = 2
+
+# Puncture tracking
+#------------------------------------------------------------------------------
+
+PunctureTracker::track[0]                      = yes
+PunctureTracker::initial_x[0]                  = 2.11
+PunctureTracker::initial_y[0]                  = 0.0
+PunctureTracker::initial_z[0]                  = 0.0
+PunctureTracker::which_surface_to_store_info[0] = 0
+CarpetTracker::surface[0]                      = 0
+
+# Target tracking
+#------------------------------------------------------------------------------
+
+# This target is UAv_Analysis's density-weighted center of mass, rather than
+# the density maximum. No horizon region is excised from that integral.
+TargetTracker::track[1]                        = yes
+TargetTracker::initial_x[1]                    = -2.0
+TargetTracker::initial_y[1]                    = 0.0
+TargetTracker::initial_z[1]                    = 0.0
+TargetTracker::target_x[1]                     = "UAv_Analysis::center_of_mass_x"
+TargetTracker::target_y[1]                     = "UAv_Analysis::center_of_mass_y"
+TargetTracker::target_z[1]                     = "UAv_Analysis::center_of_mass_z"
+TargetTracker::track_every[1]                  = 128
+TargetTracker::which_surface_to_store_info[1]  = 1
+CarpetTracker::surface[1]                      = 1
+
+# UAv_Analysis
+#------------------------------------------------------------------------------
+
+# Match target updates and HDF5 output, so the tracked center is current.
+UAv_Analysis::do_analysis_every       = 128
+UAv_Analysis::compute_density_rho     = yes
+UAv_Analysis::compute_density_p       = no
+UAv_Analysis::excise_horizon          = no
+
+# Check for NaNs
+#------------------------------------------------------------------------------
+
+NaNChecker::check_every               = 128
+NaNChecker::check_after               = 0
+NaNChecker::report_max                = 10
+NaNChecker::check_for                 = "both"
+NaNChecker::action_if_found           = "terminate"
+NaNChecker::out_NaNmask               = yes
+NaNChecker::check_vars                = "
+  ADMBase::lapse
+  ADMBase::shift
+  ComplexProcaBase::A1i
+  ComplexProcaBase::A2i
+  ComplexProcaBase::E1i
+  ComplexProcaBase::E2i
+  ComplexProcaBase::Aphi1
+  ComplexProcaBase::Aphi2
+"
+
+# Timers
+#------------------------------------------------------------------------------
+
+Cactus::cctk_timer_output             = "full"
+TimerReport::out_every                = 5120
+TimerReport::n_top_timers             = 40
+TimerReport::output_all_timers_together = yes
+TimerReport::output_all_timers_readable = yes
+TimerReport::output_schedule_timers   = no
+
+# I/O thorns
+#------------------------------------------------------------------------------
+
+Cactus::cctk_run_title                = $parfile
+IO::out_dir                           = $parfile
+IOScalar::one_file_per_group          = yes
+IOASCII::one_file_per_group           = yes
+IOHDF5::one_file_per_group            = no
+IOHDF5::use_checksums                 = no
+IO::abort_on_io_errors                = yes
+
+IOBasic::outInfo_every                = 128
+IOBasic::outInfo_reductions           = "minimum maximum"
+IOBasic::outInfo_vars                 = "
+  Carpet::physical_time_per_hour
+  SystemStatistics::maxrss_mb
+  ADMBase::lapse
+"
+
+IOScalar::outScalar_every             = 128
+IOScalar::outScalar_reductions        = "minimum maximum average norm2"
+IOScalar::outScalar_vars              = "
+  ADMBase::lapse
+  UAv_Analysis::density_rho
+  ML_ADMConstraints::ML_Ham
+  UAv_ProcaStarPuncture::gauss1
+  UAv_ProcaStarPuncture::gauss2
+"
+
+IOASCII::out0D_every                  = 128
+IOASCII::out0D_point_x                = 4.0
+IOASCII::out0D_point_y                = 4.0
+IOASCII::out0D_point_z                = 0.0
+IOASCII::out0D_vars                   = "
+  ADMBase::lapse
+  UAv_Analysis::density_rho
+  ML_ADMConstraints::ML_Ham
+  PunctureTracker::pt_loc
+  TargetTracker::target_loc
+"
+
+# 1D HDF5 output
+IOHDF5::out1D_every                   = 128
+IOHDF5::out1D_d                       = no
+IOHDF5::out1D_x                       = yes
+IOHDF5::out1D_y                       = yes
+IOHDF5::out1D_z                       = yes
+IOHDF5::out1D_vars                    = "
+  ADMBase::lapse
+  UAv_Analysis::density_rho
+  ML_ADMConstraints::ML_Ham
+"
+
+# 2D HDF5 output
+IOHDF5::out2D_every                   = 128
+IOHDF5::out2D_xy                      = yes
+IOHDF5::out2D_xz                      = yes
+IOHDF5::out2D_yz                      = yes
+IOHDF5::out2D_vars                    = "
+  ADMBase::lapse
+  UAv_Analysis::density_rho
+  ML_ADMConstraints::ML_Ham
+"
+
+# Optional 3D HDF5 output for volume rendering; potentially very large.
+# IOHDF5::out_every                   = 8192
+# IOHDF5::out_vars                    = "ADMBase::lapse UAv_Analysis::density_rho ML_ADMConstraints::ML_Ham"
+
+Carpet::verbose                       = no
+Carpet::veryverbose                   = no
+Carpet::schedule_barriers             = no
+Carpet::storage_verbose               = no
+CarpetLib::output_bboxes              = no
+Cactus::cctk_full_warnings            = yes
+Cactus::highlight_warning_messages    = no
+
+# Checkpointing and recovery
+#------------------------------------------------------------------------------
+
+# Each parameter-file basename gets its own output and checkpoint directory.
+# Autoprobe resumes that run if a checkpoint already exists there.
+CarpetIOHDF5::checkpoint              = yes
+IO::checkpoint_dir                    = "$parfile/checkpoints"
+IO::checkpoint_ID                     = no
+IO::checkpoint_every_walltime_hours   = 11
+IO::checkpoint_on_terminate           = yes
+IO::checkpoint_keep                   = 2
+IO::recover                           = "autoprobe"
+IO::recover_dir                       = "$parfile/checkpoints"
+CarpetIOHDF5::open_one_input_file_at_a_time = yes
+
+# Run termination
+#------------------------------------------------------------------------------
+
+# Set this to the actual scheduler allocation in hours when applicable.
+TerminationTrigger::max_walltime      = 72
+TerminationTrigger::on_remaining_walltime = 60
+TerminationTrigger::output_remtime_every_minutes = 60
+TerminationTrigger::termination_from_file = yes
+TerminationTrigger::termination_file = "terminate.txt"
+TerminationTrigger::create_termination_file = yes
+
+Cactus::terminate                     = "time"
+Cactus::cctk_final_time               = 3000.0

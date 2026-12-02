@@ -84,9 +84,9 @@ CoordBase::zmin                      = -256.0
 CoordBase::xmax                      =  256.0
 CoordBase::ymax                      =  256.0
 CoordBase::zmax                      =  256.0
-CoordBase::dx                        = 6.4
-CoordBase::dy                        = 6.4
-CoordBase::dz                        = 6.4
+CoordBase::dx                        = 3.2
+CoordBase::dy                        = 3.2
+CoordBase::dz                        = 3.2
 
 driver::ghost_size                   = 5
 CoordBase::boundary_size_x_lower     = 5

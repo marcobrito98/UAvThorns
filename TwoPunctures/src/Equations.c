@@ -5,6 +5,8 @@
 #include <string.h>
 #include <math.h>
 #include <ctype.h>
+#include "cctk.h"
+#include "cctk_Functions.h"
 #include "cctk_Parameters.h"
 #include "TP_utilities.h"
 #include "TwoPunctures.h"
@@ -163,6 +165,12 @@ NonLinEquations (CCTK_REAL rho_adm,
     U.d11[0] + U.d22[0] + U.d33[0] + 0.125 * BY_KKofxyz (x, y, z) / psi7 +
     2.0 * Pi / psi2/psi * rho_adm;
 
+  if (use_uav_proca_source) {
+    CCTK_REAL source, derivative;
+    UAvPS_MatterSource(x, y, z, psi, &source, &derivative);
+    values[0] += source;
+  }
+
 }
 
 /*-----------------------------------------------------------*/
@@ -187,6 +195,11 @@ LinEquations (CCTK_REAL A, CCTK_REAL B, CCTK_REAL X, CCTK_REAL R,
 
   values[0] = dU.d11[0] + dU.d22[0] + dU.d33[0]
     - 0.875 * BY_KKofxyz (x, y, z) / psi8 * dU.d0[0];
+  if (use_uav_proca_source) {
+    CCTK_REAL source, derivative;
+    UAvPS_MatterSource(x, y, z, psi, &source, &derivative);
+    values[0] += derivative * dU.d0[0];
+  }
 }
 
 /*-----------------------------------------------------------*/

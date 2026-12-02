@@ -434,6 +434,19 @@ TwoPunctures (CCTK_ARGUMENTS)
  
     F_of_v (cctkGH, nvar, n1, n2, n3, v, F, u);
 
+    if (use_uav_proca_source) {
+      CCTK_REAL residual = 0;
+      for (int j = 0; j < ntotal; ++j) {
+        if (!isfinite(F[j])) { residual = INFINITY; break; }
+        if (fabs(F[j]) > residual) residual = fabs(F[j]);
+      }
+      CCTK_VInfo(CCTK_THORNSTRING, "Proca Hamiltonian spectral residual: %.12g", (double)residual);
+      if (!isfinite(residual) || residual > Newton_tol)
+        CCTK_VError(__LINE__, __FILE__, CCTK_THORNSTRING,
+                    "Proca Hamiltonian solve failed: residual %.12g exceeds tolerance %.12g",
+                    (double)residual, (double)Newton_tol);
+    }
+
     SpecCoef(n1, n2, n3, nvar, v.d0, cf_v.d0);
 
   tp_v = v;

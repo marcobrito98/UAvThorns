@@ -1,0 +1,34 @@
+#ifndef UAV_PROCA_STAR_DATA_H
+#define UAV_PROCA_STAR_DATA_H
+
+#include <stddef.h>
+
+/* This module is independent of Cactus, so the file reader and the field
+ * conventions can also be exercised in a small standalone test. */
+typedef struct {
+  size_t nr, nt;
+  double dx, dt;
+  double *values; /* theta-major: F1, F2, F0, H1, H2, V */
+} PSStarTable;
+
+typedef struct {
+  double center[3], axis[3];
+  double compactification, mu, omega, field_scale;
+} PSStarParameters;
+
+typedef struct {
+  double a[3];       /* real spatial 1-form */
+  double ebar[3];    /* imaginary electric vector density */
+  double phibar;     /* imaginary scalar potential density */
+  double curl_a2;    /* Euclidean norm squared of curl(a) */
+  double f1, f2, f0;
+} PSStarPoint;
+
+int ps_load(PSStarTable *table, const char *path, char *error, size_t error_size);
+void ps_free(PSStarTable *table);
+int ps_evaluate(const PSStarTable *table, const PSStarParameters *par,
+                const double position[3], PSStarPoint *point);
+void ps_matter_terms(const PSStarPoint *point, double mu, double psi,
+                     double *source, double *derivative);
+
+#endif

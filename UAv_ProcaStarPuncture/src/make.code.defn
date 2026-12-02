@@ -1,0 +1,2 @@
+SRCS = star_data.c cactus_interface.c
+SUBDIRS =

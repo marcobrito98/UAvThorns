@@ -40,6 +40,13 @@ USES FUNCTION Set_Rho_ADM
 USES FUNCTION Set_Initial_Guess_for_u
 USES FUNCTION Rescale_Sources
 
+# Optional nonlinear matter contribution to the Hamiltonian equation and
+# its derivative with respect to psi. Coordinates are in the spectral frame.
+CCTK_INT FUNCTION UAvPS_MatterSource( \
+    CCTK_REAL IN x, CCTK_REAL IN y, CCTK_REAL IN z, CCTK_REAL IN psi, \
+    CCTK_REAL OUT source, CCTK_REAL OUT derivative)
+USES FUNCTION UAvPS_MatterSource
+
   CCTK_REAL FUNCTION EvaluatePsiAtPoint( \
     CCTK_POINTER_TO_CONST IN cctkGH,       \
     CCTK_REAL             IN x,            \

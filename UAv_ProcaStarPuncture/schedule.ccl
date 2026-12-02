@@ -1,0 +1,24 @@
+if (enabled) {
+  STORAGE: gauss1 gauss2
+  SCHEDULE UAvPS_ParamCheck AT ParamCheck
+  {
+    LANG: C
+    OPTIONS: GLOBAL
+  } "Check the Proca-star puncture setup and read the data"
+
+  SCHEDULE UAvPS_Initialize IN ADMBase_PostInitial
+  {
+    LANG: C
+    OPTIONS: LOCAL
+    SYNC: ComplexProcaBase::A1i ComplexProcaBase::A2i
+    SYNC: ComplexProcaBase::E1i ComplexProcaBase::E2i
+    SYNC: ComplexProcaBase::Aphi1 ComplexProcaBase::Aphi2
+    SYNC: ComplexProcaBase::Zeta1 ComplexProcaBase::Zeta2
+  } "Initialize the complex Proca fields using the solved metric"
+
+  SCHEDULE UAvPS_Gauss IN CCTK_ANALYSIS
+  {
+    LANG: C
+    OPTIONS: LOCAL
+  } "Evaluate the Proca Gauss constraints"
+}

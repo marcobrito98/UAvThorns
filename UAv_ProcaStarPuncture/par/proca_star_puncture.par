@@ -1,0 +1,219 @@
+# Short demonstration run; perform resolution and boundary studies before use.
+# Requires a Cactus executable built with UAv_ProcaStarPuncture and the modified
+# UAvThorns/TwoPunctures.  The quoted path is expanded by Cactus.
+ActiveThorns = "
+  ADMBase ADMCoupling ADMMacros Boundary
+  Carpet CarpetIOASCII CarpetIOBasic CarpetIOHDF5 CarpetIOScalar CarpetLib CarpetReduce CarpetRegrid2 CarpetSlab
+  CartGrid3D CoordBase CoordGauge Dissipation Fortran GenericFD HDF5 InitBase IOUtil
+  LeanBSSNMoL LocalInterp LoopControl ML_ADMConstraints MoL NewRad SpaceMask SphericalSurface StaticConformal
+  SymBase Time TmunuBase TwoPunctures ComplexProcaBase ComplexProcaEvolve
+  UAv_Analysis UAv_ProcaStarPuncture
+"
+
+CartGrid3D::type = "coordbase"
+CartGrid3D::domain = "full"
+Carpet::domain_from_coordbase = yes
+CoordBase::domainsize = "minmax"
+CoordBase::xmin = -64
+CoordBase::xmax = 64
+CoordBase::ymin = -64
+CoordBase::ymax = 64
+CoordBase::zmin = -64
+CoordBase::zmax = 64
+CoordBase::dx = 2.0
+CoordBase::dy = 2.0
+CoordBase::dz = 2.0
+driver::ghost_size = 3
+CoordBase::boundary_size_x_lower = 3
+CoordBase::boundary_size_x_upper = 3
+CoordBase::boundary_size_y_lower = 3
+CoordBase::boundary_size_y_upper = 3
+CoordBase::boundary_size_z_lower = 3
+CoordBase::boundary_size_z_upper = 3
+Time::dtfac = 0.2
+
+
+# Mesh refinement
+#------------------------------------------------------------------------------
+
+Carpet::max_refinement_levels           = 7
+
+CarpetRegrid2::num_centres              = 2
+
+CarpetRegrid2::num_levels_1             = 7
+CarpetRegrid2::position_x_1             = 2.0
+CarpetRegrid2::position_y_1             = 0.0
+CarpetRegrid2::position_z_1             = 0.0
+CarpetRegrid2::radius_1[1]              = 32.0
+CarpetRegrid2::radius_1[2]              = 16.0
+CarpetRegrid2::radius_1[3]              =  8.0
+CarpetRegrid2::radius_1[4]              =  4.0
+CarpetRegrid2::radius_1[5]              =  2.0
+CarpetRegrid2::radius_1[6]              =  1.0
+# CarpetRegrid2::radius_1[8]              =  0.75
+# CarpetRegrid2::radius_1[9]              =  0.4
+# CarpetRegrid2::movement_threshold_1 = 0.16
+
+CarpetRegrid2::num_levels_2             = 4
+CarpetRegrid2::position_x_2             = -2.0
+CarpetRegrid2::position_y_2             = 0.0
+CarpetRegrid2::position_z_2             = 0.0
+CarpetRegrid2::radius_2[1]              = 40.0
+CarpetRegrid2::radius_2[2]              = 20.0
+CarpetRegrid2::radius_2[3]              = 10.0
+# CarpetRegrid2::radius_2[4]              =  5.0
+# CarpetRegrid2::radius_2[5]              =  1.0
+# CarpetRegrid2::movement_threshold_2 = 0.16
+
+
+Carpet::use_buffer_zones                = yes
+Carpet::prolongation_order_space        = 5
+Carpet::prolongation_order_time         = 2
+
+CarpetRegrid2::freeze_unaligned_levels  = yes
+CarpetRegrid2::regrid_every             = 128
+
+CarpetRegrid2::verbose                  = no
+
+Carpet::grid_structure_filename         = "carpet-grid-structure"
+Carpet::grid_coordinates_filename       = "carpet-grid-coordinates"
+
+Carpet::time_refinement_factors         = "[1, 2, 4, 8, 16, 32, 64, 128, 256]"
+
+# Time::dtfac                             = 0.4
+
+#------------------------------------------------------------------------------
+
+ADMBase::metric_type = "physical"
+ADMBase::initial_data = "twopunctures"
+ADMBase::initial_lapse = "psi^n"
+ADMBase::initial_shift = "zero"
+ADMBase::initial_dtlapse = "zero"
+ADMBase::initial_dtshift = "zero"
+ADMBase::lapse_timelevels = 3
+ADMBase::shift_timelevels = 3
+ADMBase::metric_timelevels = 3
+InitBase::initial_data_setup_method = "init_single_level"
+Carpet::init_fill_timelevels = no
+Carpet::init_3_timelevels = no
+Carpet::init_each_timelevel = yes
+
+# Black-hole bare mass, location, linear momentum and spin.  The second
+# puncture is a zero-mass coordinate focus, not a second black hole.
+TwoPunctures::par_b = 2.0
+TwoPunctures::center_offset[0] = 0.125
+TwoPunctures::par_m_plus = 0.5
+TwoPunctures::par_m_minus = 0.0
+TwoPunctures::par_P_plus[1] = 0.05
+TwoPunctures::par_S_plus[2] = 0.05
+TwoPunctures::TP_Tiny = 1e-12
+TwoPunctures::grid_setup_method = "evaluation"
+TwoPunctures::npoints_A = 24
+TwoPunctures::npoints_B = 24
+TwoPunctures::npoints_phi = 16
+TwoPunctures::Newton_tol = 1e-8
+TwoPunctures::Newton_maxit = 15
+TwoPunctures::use_uav_proca_source = yes
+TwoPunctures::verbose = yes
+
+UAv_ProcaStarPuncture::enabled = yes
+UAv_ProcaStarPuncture::star_file = "$ENV{HOME}/ET_main/par_files/initial_data_BS/0.82.dat"
+UAv_ProcaStarPuncture::star_center[0] = -2.0
+UAv_ProcaStarPuncture::axis_theta = 0.7853981633974483
+UAv_ProcaStarPuncture::axis_phi = 0.0
+UAv_ProcaStarPuncture::compactification = 1.0
+UAv_ProcaStarPuncture::omega = 0.82
+UAv_ProcaStarPuncture::normalization_Tmunu = 0
+ComplexProcaBase::mu = 1.5702
+
+TmunuBase::stress_energy_storage = yes
+TmunuBase::stress_energy_at_RHS = yes
+TmunuBase::timelevels = 1
+TmunuBase::prolongation_type = "none"
+ComplexProcaBase::evolution_method = "ComplexProcaEvolve"
+ComplexProcaEvolve::derivs_order = 4
+ADMBase::evolution_method = "LeanBSSNMoL"
+ADMBase::lapse_evolution_method = "LeanBSSNMoL"
+ADMBase::shift_evolution_method = "LeanBSSNMoL"
+ADMBase::dtlapse_evolution_method = "LeanBSSNMoL"
+ADMBase::dtshift_evolution_method = "LeanBSSNMoL"
+LeanBSSNMoL::impose_conf_fac_floor_at_initial = yes
+LeanBSSNMoL::eta_beta = 1.0
+LeanBSSNMoL::eta_transition = no
+LeanBSSNMoL::conf_fac_floor = 1.0e-4
+LeanBSSNMoL::derivs_order = 4
+LeanBSSNMoL::calculate_constraints = yes
+LeanBSSNMoL::calculate_constraints_every = 1
+
+Dissipation::epsdis = 0.1
+Dissipation::order = 5
+Dissipation::vars = "
+  LeanBSSNMoL::conf_fac LeanBSSNMoL::hmetric LeanBSSNMoL::hcurv
+  LeanBSSNMoL::trk LeanBSSNMoL::gammat
+  ComplexProcaBase::Aphi1 ComplexProcaBase::Aphi2
+  ComplexProcaBase::A1i ComplexProcaBase::A2i
+  ComplexProcaBase::E1i ComplexProcaBase::E2i
+  ComplexProcaBase::Zeta1 ComplexProcaBase::Zeta2
+"
+
+MoL::ODE_Method = "RK4"
+MoL::MoL_Intermediate_Steps = 4
+MoL::MoL_Num_Scratch_Levels = 1
+Carpet::num_integrator_substeps = 4
+
+# Compute the energy density every iteration so that point output is current.
+UAv_Analysis::compute_density_rho = yes
+UAv_Analysis::do_analysis_every = 1
+
+# The HDF5 slices are written at iteration 0 and every 128 iterations.
+Cactus::cctk_run_title = $parfile
+IO::out_dir = $parfile
+IOScalar::one_file_per_group = yes
+IOASCII::one_file_per_group = yes
+IOHDF5::use_checksums = no
+IOHDF5::one_file_per_group = no
+
+IOBasic::outInfo_every = 1
+IOBasic::outInfo_reductions = "minimum maximum"
+IOBasic::outInfo_vars = "ADMBase::lapse"
+
+IOScalar::outScalar_every = 128
+IOScalar::outScalar_reductions = "minimum maximum average norm2"
+IOScalar::outScalar_vars = "
+  ADMBase::lapse UAv_Analysis::density_rho
+  ML_ADMConstraints::ML_Ham LeanBSSNMoL::ham
+"
+
+IOASCII::out0D_every = 1
+IOASCII::out0D_point_x = 4.0
+IOASCII::out0D_point_y = 4.0
+IOASCII::out0D_point_z = 0.0
+IOASCII::out0D_vars = "
+  ADMBase::lapse UAv_Analysis::density_rho
+  ML_ADMConstraints::ML_Ham LeanBSSNMoL::ham
+"
+
+IOHDF5::out1D_every = 128
+IOHDF5::out1D_d = no
+IOHDF5::out1D_x = yes
+IOHDF5::out1D_y = yes
+IOHDF5::out1D_z = yes
+IOHDF5::out1D_vars = "
+  ADMBase::lapse UAv_Analysis::density_rho
+  ML_ADMConstraints::ML_Ham LeanBSSNMoL::ham
+"
+
+IOHDF5::out2D_every = 128
+IOHDF5::out2D_xy = yes
+IOHDF5::out2D_xz = yes
+IOHDF5::out2D_yz = yes
+IOHDF5::out2D_vars = "
+  ADMBase::lapse UAv_Analysis::density_rho
+  ML_ADMConstraints::ML_Ham LeanBSSNMoL::ham
+"
+
+# Enable these for a spatial convergence study, including masking the puncture:
+# IOASCII::out3D_every = 1
+# IOASCII::out3D_vars = "LeanBSSNMoL::ham ML_ADMConstraints::ML_Ham UAv_ProcaStarPuncture::gauss2"
+Cactus::terminate = "iteration"
+Cactus::cctk_itlast = 4

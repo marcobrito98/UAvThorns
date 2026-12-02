@@ -163,6 +163,10 @@ BOOLEAN use_sources "Use sources?"
 {
 } "no"
 
+BOOLEAN use_uav_proca_source "Use the nonlinear UAv Proca-star source"
+{
+} "no"
+
 BOOLEAN rescale_sources "If sources are used - rescale them after solving?"
 {
 } "yes"

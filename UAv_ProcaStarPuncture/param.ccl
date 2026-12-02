@@ -1,0 +1,57 @@
+shares: ADMBase
+USES KEYWORD initial_data
+USES KEYWORD metric_type
+
+shares: ComplexProcaBase
+USES CCTK_REAL mu
+
+shares: TwoPunctures
+USES BOOLEAN use_uav_proca_source
+USES CCTK_REAL center_offset[3]
+USES BOOLEAN swap_xz
+USES CCTK_REAL par_m_minus
+USES CCTK_REAL par_P_minus[3]
+USES CCTK_REAL par_S_minus[3]
+
+restricted:
+
+BOOLEAN enabled "Construct stationary complex Proca-star data with TwoPunctures"
+{
+} "no"
+
+STRING star_file "File containing the static prolate star data" STEERABLE=RECOVER
+{
+  ".*" :: "Path to table"
+} ""
+
+REAL star_center[3] "Cartesian center of the star"
+{
+  *:* :: "Any coordinate"
+} 0
+
+REAL axis_theta "Polar angle in radians of the star's symmetry axis"
+{
+  *:* :: "Any angle"
+} 0
+
+REAL axis_phi "Azimuthal angle in radians of the star's symmetry axis"
+{
+  *:* :: "Any angle"
+} 0
+
+REAL compactification "c in x = mu*r/(c+mu*r)"
+{
+  (0:* :: "Positive"
+} 1
+
+REAL omega "Dimensionless frequency omega/mu in the data file"
+{
+  (0:* :: "Positive"
+} 0.82
+
+INT normalization_Tmunu "Normalization of fields in the input data"
+{
+  0 :: "4 pi G = 1"
+  1 :: "G = 1"
+  2 :: "G = 1, with an additional factor 1/2 in the stress tensor"
+} 0

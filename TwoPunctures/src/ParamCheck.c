@@ -25,4 +25,12 @@ TwoPunctures_ParamCheck (CCTK_ARGUMENTS)
       CCTK_WARN (0, "Matter sources have been enabled, "
                  "but there is no aliased function for matter sources.");
   }
+  if (use_uav_proca_source) {
+    if (!CCTK_IsFunctionAliased("UAvPS_MatterSource"))
+      CCTK_WARN(0, "The UAv Proca-star matter source provider is not active.");
+    if (use_sources)
+      CCTK_WARN(0, "The UAv Proca-star source cannot be combined with use_sources.");
+    if (solve_momentum_constraint)
+      CCTK_WARN(0, "The UAv Proca-star data use the analytic Bowen-York momentum constraint.");
+  }
 }

@@ -1,0 +1,11 @@
+implements: UAv_ProcaStarPuncture
+inherits: ADMBase grid ComplexProcaBase
+
+public:
+CCTK_REAL gauss1 type=gf timelevels=1 tags='tensortypealias="Scalar"' "Real Proca Gauss-constraint residual"
+CCTK_REAL gauss2 type=gf timelevels=1 tags='tensortypealias="Scalar"' "Imaginary Proca Gauss-constraint residual"
+
+CCTK_INT FUNCTION UAvPS_MatterSource( \
+  CCTK_REAL IN x, CCTK_REAL IN y, CCTK_REAL IN z, CCTK_REAL IN psi, \
+  CCTK_REAL OUT source, CCTK_REAL OUT derivative)
+PROVIDES FUNCTION UAvPS_MatterSource WITH UAvPS_MatterSource_Impl LANGUAGE C

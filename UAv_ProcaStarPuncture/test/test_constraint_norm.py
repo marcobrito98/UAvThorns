@@ -48,6 +48,11 @@ class ConstraintNormTest(unittest.TestCase):
                      [row(1, [1, 2]), row(2, [1])]):
             self.assertNotEqual(self.run_norm(rows).returncode, 0)
 
+    def test_rejects_duplicate_grid_points(self):
+        result = self.run_norm([row(1, [1, 2, 3]), row(1, [1, 2, 3])])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Duplicate grid point', result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

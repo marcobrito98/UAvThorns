@@ -15,6 +15,7 @@ if args.radius < 0 or args.box <= 0:
     parser.error("radius must be non-negative and box must be positive")
 for path in args.files:
     count, sumsq, maximum = 0, 0.0, 0.0
+    coordinates = set()
     slice_id, component_count = None, None
     with path.open() as stream:
         for line in stream:
@@ -40,6 +41,10 @@ for path in args.files:
                 continue
             if sum((a-b)**2 for a, b in zip((x, y, z), args.center)) <= args.radius**2:
                 continue
+            point = (x, y, z)
+            if point in coordinates:
+                raise ValueError(f"Duplicate grid point {point} in {path}; check MPI ghost or overlapping output")
+            coordinates.add(point)
             values = tuple(map(float, data[12:]))
             if not all(math.isfinite(value) for value in values):
                 raise ValueError(f"Non-finite constraint value in {path} at {(x,y,z)}")

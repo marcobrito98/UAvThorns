@@ -133,8 +133,21 @@ Cartesian coordinates. `axis_theta` and `axis_phi` specify the star axis in
 radians in the simulation frame. The first puncture's mass is a **bare mass**,
 and `par_P_plus`/`par_S_plus` are Bowen–York parameters, not automatically
 the final measured horizon quantities. The second puncture's mass, momentum,
-and spin must be zero. Set `TwoPunctures::give_bare_mass = yes` and
-`ADMBase::metric_type = physical`.
+and spin must be zero. Use `ADMBase::metric_type = physical`. The default
+`TwoPunctures::give_bare_mass = yes` uses the bare mass directly. To target
+the plus puncture's internal-end ADM mass in one run instead, use e.g.:
+
+```ini
+TwoPunctures::give_bare_mass = no
+TwoPunctures::target_M_plus  = 0.5
+TwoPunctures::par_m_plus     = 0.5  # initial guess
+TwoPunctures::par_m_minus    = 0
+TwoPunctures::target_M_minus = 0
+```
+
+Only the plus bare mass is adjusted. The reported `Puncture 1 ADM mass`
+must agree with the requested value to `TwoPunctures::adm_tol` (absolute);
+this is not a target for the horizon mass or the binary's total ADM mass.
 
 `TwoPunctures::use_uav_proca_source = yes` enables the source and analytic
 Jacobian. To give the star a velocity, additionally set, for example,

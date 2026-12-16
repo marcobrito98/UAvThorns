@@ -10,6 +10,7 @@ USES BOOLEAN use_uav_proca_source
 USES BOOLEAN solve_momentum_constraint
 USES BOOLEAN use_external_initial_guess
 USES BOOLEAN give_bare_mass
+USES CCTK_REAL target_M_minus
 USES CCTK_REAL center_offset[3]
 USES BOOLEAN swap_xz
 USES CCTK_REAL par_m_minus

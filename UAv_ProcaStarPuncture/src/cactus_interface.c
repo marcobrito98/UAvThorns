@@ -42,8 +42,8 @@ void UAvPS_ParamCheck(CCTK_ARGUMENTS) {
     CCTK_WARN(0, "UAv_ProcaStarPuncture requires ADMBase::metric_type = physical.");
   if (!(mu > 0) || !*star_file)
     CCTK_WARN(0, "A positive Proca mass and a star data file are required.");
-  if (!give_bare_mass)
-    CCTK_WARN(0, "Set TwoPunctures::give_bare_mass = yes for this single-puncture construction.");
+  if (!give_bare_mass && target_M_minus != 0)
+    CCTK_WARN(0, "Set TwoPunctures::target_M_minus = 0: the second focus is not a black hole.");
   double speed2 = 0;
   for (int i = 0; i < 3; ++i) speed2 += boost_velocity[i]*boost_velocity[i];
   if (!(speed2 < 1) || !isfinite(speed2))

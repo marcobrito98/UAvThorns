@@ -359,6 +359,8 @@ TwoPunctures (CCTK_ARGUMENTS)
 
   if (! F) {
     CCTK_REAL up, um;
+    const int single_mass_target = !give_bare_mass && use_uav_proca_source &&
+                                   par_m_minus == 0 && target_M_minus == 0;
     /* Solve only when called for the first time */
     F = dvector (0, ntotal - 1);
     allocate_derivs (&u, ntotal);
@@ -414,6 +416,7 @@ TwoPunctures (CCTK_ARGUMENTS)
     if(!(give_bare_mass)) {
       CCTK_REAL tmp, mp_adm_err, mm_adm_err;
       char valbuf[100];
+      int mass_trials = 0;
 
       CCTK_REAL M_p = target_M_plus;
       CCTK_REAL M_m = target_M_minus;
@@ -427,7 +430,8 @@ TwoPunctures (CCTK_ARGUMENTS)
       do {
         CCTK_VInfo (CCTK_THORNSTRING, "Bare masses: mp=%.15g, mm=%.15g",
                     (double)*mp, (double)*mm);
-        Newton (cctkGH, nvar, n1, n2, n3, v, Newton_tol, 1);
+        Newton (cctkGH, nvar, n1, n2, n3, v, Newton_tol,
+                single_mass_target ? Newton_maxit : 1);
 
         F_of_v (cctkGH, nvar, n1, n2, n3, v, F, u);
 
@@ -446,6 +450,22 @@ TwoPunctures (CCTK_ARGUMENTS)
         
         /* Invert the ADM mass equation and update the bare mass guess so that
            it gives the correct target ADM masses */
+        if (single_mass_target) {
+          /* M_plus = mp*(1+up). Keep mm exactly zero and retain the
+             solved fields at the accepted mass, not at a new guess. */
+          if (!isfinite(mp_adm_err) || !(1 + up > 0))
+            CCTK_WARN(0, "Invalid puncture mass during Proca ADM targeting.");
+          if (mp_adm_err <= adm_tol) break;
+          if (++mass_trials >= 64)
+            CCTK_VError(__LINE__, __FILE__, CCTK_THORNSTRING,
+                        "Could not reach target_M_plus=%.17g; last mass %.17g (adm_tol %.3g)",
+                        (double)M_p, (double)*mp_adm, (double)adm_tol);
+          *mp = M_p / (1 + up);
+          snprintf(valbuf, sizeof valbuf, "%.17g", (double)*mp);
+          if (CCTK_ParameterSet("par_m_plus", "TwoPunctures", valbuf) != 0)
+            CCTK_WARN(0, "Could not set par_m_plus during Proca ADM targeting.");
+          continue;
+        }
         tmp = -4*par_b*( 1 + um + up + um*up ) + 
                 sqrt(16*par_b*M_m*(1 + um)*(1 + up) + 
                   pow(-M_m + M_p + 4*par_b*(1 + um)*(1 + up),2));
@@ -465,7 +485,8 @@ TwoPunctures (CCTK_ARGUMENTS)
       CCTK_VInfo (CCTK_THORNSTRING, "Found bare masses.");
     }
 
-    Newton (cctkGH, nvar, n1, n2, n3, v, Newton_tol, Newton_maxit);
+    if (!single_mass_target)
+      Newton (cctkGH, nvar, n1, n2, n3, v, Newton_tol, Newton_maxit);
  
     F_of_v (cctkGH, nvar, n1, n2, n3, v, F, u);
 
@@ -535,7 +556,9 @@ TwoPunctures (CCTK_ARGUMENTS)
     *mp_adm = (1 + up) * *mp + *mp * *mm / (4. * par_b);
     *mm_adm = (1 + um) * *mm + *mp * *mm / (4. * par_b);
 
-    CCTK_VInfo (CCTK_THORNSTRING, "Puncture 1 ADM mass is %g", (double) *mp_adm);
+    if (single_mass_target && !(fabs(*mp_adm - target_M_plus) <= adm_tol))
+      CCTK_WARN(0, "Final puncture ADM mass is outside adm_tol.");
+    CCTK_VInfo (CCTK_THORNSTRING, "Puncture 1 ADM mass is %.17g", (double) *mp_adm);
     CCTK_VInfo (CCTK_THORNSTRING, "Puncture 2 ADM mass is %g", (double) *mm_adm);
 
     /* print out ADM mass, eq.: \Delta M_ADM=2*r*u=4*b*V for A=1,B=0,phi=0 */
